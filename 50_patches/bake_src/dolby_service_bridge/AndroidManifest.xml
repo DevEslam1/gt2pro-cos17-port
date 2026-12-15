@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.gt2pro.dolbybridge"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-sdk
+        android:minSdkVersion="31"
+        android:targetSdkVersion="35" />
+
+    <permission
+        android:name="com.gt2pro.dolbybridge.permission.REBOOT"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.REBOOT" />
+    <uses-permission android:name="com.gt2pro.dolbybridge.permission.REBOOT" />
+
+    <application
+        android:label="DolbyServiceBridge"
+        android:persistent="true"
+        android:directBootAware="true"
+        android:extractNativeLibs="false">
+
+        <service
+            android:name=".DolbyBridgeService"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter android:priority="1000">
+                <action android:name="com.oplus.dolbyeffect.controlservice.START" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".RebootReceiver"
+            android:exported="true"
+            android:permission="com.gt2pro.dolbybridge.permission.REBOOT">
+            <intent-filter>
+                <action android:name="com.gt2pro.dolbybridge.ACTION_REBOOT" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>

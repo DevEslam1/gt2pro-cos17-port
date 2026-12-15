@@ -1,0 +1,2215 @@
+{
+ "report": [
+  {
+   "name": "add_circle_to_search.py",
+   "size": 16055,
+   "syntax": "ok",
+   "doc": "Add native ColorOS 17 Google Circle to Search (ContextualSearch) support. Configures `my_product` with: 1. System & OPLUS feature flags: - `com.google.android.feature.CONTEXTUAL_SEARCH` and `oplus.software.circle_to_search_guide` in `my_product/etc/permissions/com.oplus.android-features.xml`. - `opl",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Copied ContextualSearchOverlay.apk SHA-256 mismatch!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "package",
+     "\"com.oplus.overlay.contextualsearch\""
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "add_fp_brightness_overlays.py",
+   "size": 17791,
+   "syntax": "ok",
+   "doc": "Port GT2 Pro fingerprint + auto-brightness tuning from the LineageOS device tree (repos/device_realme_ferrarri) into the ColorOS 17.0.1.201 port as static RRO overlays in my_product, then repack my_product.img and update the ROM ZIP. Overlays built (aapt2 + zipalign + apksigner, rro_testkey):",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Repacked UUID mismatch!",
+    "Exceeded super limit",
+    "zst decompressed SHA mismatch",
+    "Corrupt ZIP"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "package",
+     "\""
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "add_fp_framework_overlay_product.py",
+   "size": 17667,
+   "syntax": "ok",
+   "doc": "Fix for the GT2 fingerprint/auto-brightness overlays: my_product/overlay is NOT scanned by OverlayManagerService on this ROM (verified on device: OP16 SystemUIFingerprintRes apks and aon overlay in my_product/overlay are absent from `cmd overlay list`; product/overlay overlays are listed). So the fr",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Repacked UUID mismatch!",
+    "my_product UUID mismatch!",
+    "Exceeded super limit",
+    "Corrupt ZIP"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "package",
+     "\""
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "add_gemini_permissions.py",
+   "size": 16166,
+   "syntax": "ok",
+   "doc": "Add Google Gemini (Bard) & Google App/Assistant permissions and exemptions. Updates `my_product`: 1. `etc/permissions/privapp-permissions-google-product.xml`: - Adds `ACCESS_CONTEXTUAL_SEARCH`, `MANAGE_HOTWORD_DETECTION`, `BYPASS_CONCURRENT_RECORD_AUDIO_RESTRICTION`, `READ_DREAM_STATE`, and `WRITE_S",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Lost existing googlequicksearchbox permissions!",
+    "Could not locate com.google.android.googlequicksearchbox block!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_audit_fixes.py",
+   "size": 15061,
+   "syntax": "ok",
+   "doc": "Apply all P0, P1, and P2 hardware audit fixes (board #11) for the Realme GT 2 Pro (RMX3301 / 216AC / ferrarri) ColorOS 17.0.0.155 port. Modified partitions: odm, vendor, my_product, system_ext, my_region. Preserves exact EROFS UUIDs, rebuilds fs_config & file_contexts",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_brightness_gms_fixes.py",
+   "size": 12821,
+   "syntax": "ok",
+   "doc": "Apply GT2 Pro minimum brightness floor fix (min=608/8191) and Google Play Services sign-in fixes (missing TrichromeLibrary64 for WebViewGoogle64, Android 16 GMS privapp/default permissions merge, removal of CN GMS disabler & stale A15 oat/) for the Realme GT 2 Pro (RMX3301",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "CLAMP_TAIL": "15,3.5092092,0.9364"
+   },
+   "asserts": [
+    "ro.oplus.display.brightness.apollo.ys not found in my_product/build.prop",
+    "ro.oplus.display.brightness.min_settings.rm not found in my_product/build.prop",
+    "Exceeded super group limit!",
+    "brightness_table min mismatch"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.oplus.display.brightness.apollo.ys",
+     "827,"
+    ],
+    [
+     "ro.oplus.display.brightness.min_settings.rm",
+     "1,2,"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_dev_eslam_branding.py",
+   "size": 4224,
+   "syntax": "ok",
+   "doc": "Sets ColorOS 17 About Phone device name & version display to Dev_Eslam across my_manifest, my_product, and odm (while keeping hardware model RMX3301 intact), and repacks my_manifest.img, my_product.img, and odm.img with mkfs.erofs + fsck.erofs.",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_final_audit_fixes.py",
+   "size": 22350,
+   "syntax": "ok",
+   "doc": "Master final audit consolidation & packaging script for: - WildCustom 5.10.236 Kernel (wakelock fix, BBRv3 + FQ defaults, KMI check, AVB-signed boot.img, guarded AK3 zip) - Hardened Orange-State-Remover-GT2P-ColorOS17.zip - ColorOS 17.0.0.155 Realme GT 2 Pro (RMX3301 / 216AC) partitions: *",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "FERRARI_EXTEND_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<extend_features>\n    <!-- Super multi-screen shortcut switch on control center -->\n    <app_feature name=\"com.android.systemui.support_onelauncher\"/>\n    <!-- Move DC dimming toggle to Developer Options for Ferrari -->\n    <app_feature name=\"com.android.settings.move_dc_to_develop\"/>\n    <!-- Keep auto-brightness state across reboots for Ferrari -->\n    <app_feature name=\"com.android.systemui.keep_auto_brightness\"/>\n    <!-- Disable launcher folder ads & content recommendations -->\n    <app_feature name=\"com.android.launcher.folder_content_recommend_disable\"/>\n    <app_feature name=\"com.android.launcher.rm_disable_folder_footer_ad\"/>\n    <app_feature name=\"com.coloros.games_support_wifi_signal\"/>\n</extend_features>\n"
+   },
+   "asserts": [
+    "Built kernel Image / vmlinux.symvers missing!",
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zip -u META-INF/com/google/android/update-binary"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_launcher_hotspot_dpi_debloat.py",
+   "size": 17251,
+   "syntax": "ok",
+   "doc": "Apply GT2 Pro ColorOS 17.0.0.155 enhancements (all reboot-persistent): 1. Unlock full OplusLauncher grid layouts (3x5 .. 5x7) via DISABLE_USE_NEW_LAYOUT + Global.useOldLayout=1. 2. Enable 5GHz Personal Hotspot across all regions (including EG/EUEX) via sys_wifi_par_config_list.xml (RUS version bump ",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "DEFAULT_5G_COUNTRIES": "CN,IN,US,EG,SA,AE,QA,KW,BH,OM,JO,LB,IQ,MA,TN,DZ,LY,GB,DE,FR,IT,ES,NL,PL,BE,SE,FI,DK,NO,CH,AT,CZ,GR,PT,RO,BG,HU,HR,IE,SK,SI,EE,LV,LT,LU,CY,MT,TR,RU,UA,CA,AU,NZ,SG,MY,TH,ID,PH,VN,PK,BD,BR,MX,ZA,JP",
+    "SOFTAP_160M_COUNTRIES": "CN,EG,US,GB,DE,FR,AE,SA",
+    "BAND1_COUNTRIES": "EG,JO,MA,TN,DZ,ET,MM,JP",
+    "RUS_VERSION": "2099123101"
+   },
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.density.screenzoom.fdh",
+     "380,420,480,510,540"
+    ],
+    [
+     "ro.density.screenzoom.qdh",
+     "500,560,640,680,720"
+    ],
+    [
+     "ro.oplus.display.density.screenzoom.fdh",
+     "380,420,440,480,540"
+    ],
+    [
+     "ro.oplus.display.density.screenzoom.qdh",
+     "476,560,588,612,666"
+    ],
+    [
+     "ro.sf.lcd_density",
+     "480"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_lockscreen_fixes.py",
+   "size": 6480,
+   "syntax": "ok",
+   "doc": "Apply lockscreen security fixes (#25) for the Realme GT 2 Pro (RMX3301 / 216AC / ferrarri) ColorOS 17.0.0.155 port: 1. my_manifest/build.prop: - ro.product.first_api_level=31 (matches SM8450 KeyMint 1.0 / Gatekeeper HIDL 1.0) - ro.vendor.build.security_patch=2026-03-01 (aligns with vendor/build.prop",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.build.version.security_patch",
+     "2026-10-01"
+    ],
+    [
+     "ro.product.first_api_level",
+     "31"
+    ],
+    [
+     "ro.vendor.build.security_patch",
+     "2026-03-01"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_pure_battery_gains.py",
+   "size": 16416,
+   "syntax": "ok",
+   "doc": "Applies 100% Zero-Performance-Loss / Zero-Signal-Loss Battery Optimizations: 1. WildCustom 5.10.236 Kernel: - Verifies CONFIG_KSU_SUSFS_ENABLE_LOG is disabled (stops SuSFS dmesg ringbuffer spam) - Verifies 20,062/20,062 vendor_dlkm KMI CRCs, updates AK3 zip, AVB-signed boot.img, and BUILD_REPORT.md ",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Kernel build outputs missing!",
+    "CONFIG_KSU_SUSFS_ENABLE_LOG is still enabled!",
+    "BBRv3 default missing!",
+    "FQ default qdisc missing!",
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "apply_usb_quickshare_fixes.py",
+   "size": 9132,
+   "syntax": "ok",
+   "doc": "Apply USB MTP, USB-C headphone volume control, and Google Quick Share fixes for the Realme GT 2 Pro (RMX3301 / 216AC / ferrarri) ColorOS 17.0.0.155 port. Modified partitions: my_product, vendor. Preserves exact EROFS UUIDs, rebuilds fs_config & file_contexts via port_odm_vendor.rebuild_erofs_configs",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.bluetooth.a2dp_offload.disabled",
+     "false"
+    ],
+    [
+     "ro.bluetooth.a2dp_offload.supported",
+     "true"
+    ],
+    [
+     "vendor.audio.feature.a2dp_offload.enable",
+     "true"
+    ],
+    [
+     "vendor.audio.feature.usb_offload.enable",
+     "false"
+    ],
+    [
+     "vendor.audio.feature.usb_offload_burst_mode.enable",
+     "false"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "bake_fp_display_into_rom.py",
+   "size": 18274,
+   "syntax": "ok",
+   "doc": "Bake the GT2 Pro fingerprint / panel policy into the ColorOS 17 port images and remove it from the KernelSU module. Why: module v1.44 shipped an UNPATCHED system/bin/surfaceflinger that the KernelSU/NoMount overlay mounted over the ROM's patched binary. That re-introduced",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "REPLACEMENT_PROP_BLOCK": "\n# Fingerprint (optical Goodix) and Apollo panel policy are baked into the\n# ROM (my_product/build.prop). The module must not override them.\n"
+   },
+   "asserts": [
+    "surfaceflinger still referenced in post-fs-data.sh",
+    "module/system still present",
+    "system.img is older than the patched surfaceflinger",
+    "ROM ZIP system.img.zst does not match built system.img",
+    "super budget exceeded",
+    "my_product UUID mismatch",
+    "build.prop missing from packed my_product.img",
+    "zst roundtrip SHA mismatch",
+    "build.prop missing from my_product.img",
+    "my_product.img build.prop differs from port tree",
+    "Gt2FpFrameworkOverlay missing from product.img",
+    "corrupt ROM ZIP",
+    "ZIP CRC/size mismatch"
+   ],
+   "reads": [
+    "images/system.img.zst"
+   ],
+   "writes": [],
+   "props": [
+    [
+     "persist.brightness.apollo.usehwc",
+     "0"
+    ],
+    [
+     "persist.brightness.apollo.usehwc",
+     "1"
+    ],
+    [
+     "persist.vendor.fingerprint.sensor_type",
+     "optical"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zip -b -0 -u images/my_product.img.zst",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "build_1701_port.py",
+   "size": 9846,
+   "syntax": "ok",
+   "doc": "Build EROFS images, zstd archives, and flashable ZIP for ColorOS 17.0.1.201 GT2 Pro Port.",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "build_ofox_a17.py",
+   "size": 45469,
+   "syntax": "ok",
+   "doc": "Builds OrangeFox-R12.1_A17_ColorOS-ferrarri.img from OrangeFox-R12.1_A14_RUI-AOSP-STABLE-ferrarri old.img without modifying the original. Includes: - Android 17 / ColorOS 17 EROFS + Oplus my_* logical partitions + Magisk v31.1 + lpmake/lpdump - 2K Rendering Asset Pipeline: Alpha-Edge RGB Color Dilat",
+   "local_imports": [],
+   "consts": {
+    "FRP_CMD": "F=\"\"; for d in /dev/block/bootdevice/by-name /dev/block/by-name /dev/block/platform/soc/1d84000.ufshc/by-name; do [ -b \"$d/frp\" ] &amp;&amp; F=\"$d/frp\" &amp;&amp; break; done; if [ -n \"$F\" ]; then echo \"Wiping $F (FRP) ...\"; dd if=/dev/zero of=\"$F\" bs=4096 conv=fsync 2&gt;/dev/null; sync; echo \"FRP partition wiped.\"; else echo \"ERROR: frp partition not found\"; fi"
+   },
+   "asserts": [
+    "FRP clone still references formatdata",
+    "Expected theme reset line in customization.xml",
+    "Missing status_indent_left in statusbar.xml",
+    "Could not find %of_maintainer% in settings.xml",
+    "Could not find 21631|216AC block in load_oplus_props.sh",
+    "Expected ttmp3 typo in foxstart.sh"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "EXPECTED_SHA256",
+     "\""
+    ],
+    [
+     "EXPECTED_SIZE",
+     "\""
+    ],
+    [
+     "GETPROP",
+     "/system/bin/getprop;"
+    ],
+    [
+     "OUTFD",
+     "$2"
+    ],
+    [
+     "PRODUCT_DIR",
+     "/product;"
+    ],
+    [
+     "REC_A",
+     "\"\""
+    ],
+    [
+     "REC_B",
+     "\"\""
+    ],
+    [
+     "SCREEN",
+     "/proc/self/fd/$2;"
+    ],
+    [
+     "SYS_EXT_DIR",
+     "/system_ext;"
+    ],
+    [
+     "SYS_ROOT_DIR",
+     "/system_root;"
+    ],
+    [
+     "VENDOR_DIR",
+     "/vendor;"
+    ],
+    [
+     "ZIPFILE",
+     "\"$3\""
+    ],
+    [
+     "device_ok",
+     "0"
+    ],
+    [
+     "target",
+     "\"$REC_A\""
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zip -0 -u images/recovery.img"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_5ghz_band1_and_480dp.py",
+   "size": 8020,
+   "syntax": "ok",
+   "doc": "Targeted fix for: 1. 5GHz Personal Hotspot in Egypt (EG) & Band1-only regulatory regions: - OplusSoftapP2pBandControl.canUseSoftap5GBand() falls through to (haveBand4 && haveBand1) when a country is neither in BAND4 nor BAND1 lists. Because Egypt (ETSI3) supports 5GHz Band 1 (5170-5250)",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "RUS_VERSION": "2099123101",
+    "BAND1_COUNTRIES": "EG,JO,MA,TN,DZ,ET,MM,JP"
+   },
+   "asserts": [
+    "Missing </wifiromupdate> closing tag",
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_all_modes_pack.py",
+   "size": 23207,
+   "syntax": "ok",
+   "doc": "Unified Mode Fix Pack for GT 2 Pro (RMX3301 / 216AC) ColorOS 17.0.0.155 port. Applies, validates, repacks, and packages all verified fixes across dtbo, odm, my_product, my_stock, my_region, and system_ext: - Bypass Charging: dtbo.img (oplus,plc_support; + AVB footer), odm charger",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "DTBO_FINGERPRINT": "qti/taro/taro:12/SKQ1.221119.001/1760406756147:user/release-keys"
+   },
+   "asserts": [
+    "Roundtrip DTS missing oplus,plc_support;!",
+    "Roundtrip DTS lost __fixups__!",
+    "Copied dtbo.img SHA-256 mismatch!",
+    "Expected 1 boot wls_dev anchor in charger rc",
+    "Expected 1 chg_test_kit anchor in charger rc",
+    "CRLF found in my_product/build.prop!",
+    "Regression: screenwidth=\"1440\" missing!",
+    "Regression: CN hans_restriction present!",
+    "Regression: no_band_selections present!",
+    "Regression: torch disable flag returned!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "com.oplus.battery.one_key_power_save",
+     "true."
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zip -b /tmp -0 -u",
+    "tool: zip -b /tmp -u images/dtbo.img"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_apollo_usehwc.py",
+   "size": 6936,
+   "syntax": "ok",
+   "doc": "Align HWC Apollo brightness prop in my_product/build.prop for GT 2 Pro ColorOS 17 port. Sets persist.brightness.apollo.usehwc=1 (matching the canonical rebase_1701_my_product.py; it only selects the smoother AnimationStepper algorithm and does NOT touch a backlight node), verifies prior my_product r",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_MY_PRODUCT_UUID": "816ad0af-373e-437c-8cf5-33b8a1c5b494"
+   },
+   "asserts": [
+    "CRLF line endings found in my_product/build.prop!",
+    "Regression: screenwidth=\"1440\" missing in sys_resolution_switch_config.xml",
+    "Copied my_product.img SHA-256 mismatch!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zip -b /tmp -0 -u images/my_product.img.zst"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_bt_stability_and_coex.py",
+   "size": 15576,
+   "syntax": "ok",
+   "doc": "Fix Bluetooth instability, AirPods/earbuds A2DP choppiness, and Wi-Fi/BT coexistence on ColorOS 17.0.0.155 Port for Realme GT 2 Pro (RMX3301 / 216AC / ferrarri): 1. ODM: - Transplant GT2 Pro stock cryptoeng HAL service & TZ firmware (odm/bin/hw/vendor.oplus.hardware.cryptoeng@1.0-service + odm/vendo",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Failed to update #OplusVersion in odm/vendor/etc/wifi/WCNSS_qcom_cfg.ini",
+    "gChannelBondingMode24GHz not found in odm/vendor/etc/wifi/WCNSS_qcom_cfg.ini",
+    "gChannelBondingMode24GHz=0 must be above END",
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "audio.offload.video",
+     "true"
+    ],
+    [
+     "persist.bluetooth.a2dp_offload.disabled",
+     "false"
+    ],
+    [
+     "persist.vendor.bt.aac_frm_ctl.enabled",
+     "true"
+    ],
+    [
+     "persist.vendor.bt.aac_vbr_frm_ctl.enabled",
+     "true"
+    ],
+    [
+     "persist.vendor.qcom.bluetooth.aac_frm_ctl.enabled",
+     "true"
+    ],
+    [
+     "persist.vendor.qcom.bluetooth.aac_vbr_ctl.enabled",
+     "true"
+    ],
+    [
+     "ro.bluetooth.a2dp_offload.supported",
+     "true"
+    ],
+    [
+     "vendor.audio.feature.a2dp_offload.enable",
+     "true"
+    ],
+    [
+     "vendor.audio.offload.track.enable",
+     "true"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_contacts_nightmode.py",
+   "size": 7991,
+   "syntax": "ok",
+   "doc": "Fix com.android.contacts preInflate StackOverflowError (NightModeUtils.kt). In /product/priv-app/Contacts/Contacts.apk (`Lcom/oplus/aiunit/vision/f65;`), `DarkMode_BackgroundMaxL_System` defaults to `-1.0f` when absent, causing `f65.g() -> f65.n() -> f65.f() -> f65.h() -> f65.g()` infinite recursion",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "ANCHOR_ITEM": "<settings_item name=\"oplus_customize_screen_resolution_adjust\" value=\"1\" category=\"secure\"/>",
+    "DARKMODE_ITEM": "<settings_item name=\"DarkMode_BackgroundMaxL_System\" value=\"0.0\" category=\"system\"/>"
+   },
+   "asserts": [
+    "Regression: oplus_customize_screen_resolution_adjust missing/changed!",
+    "Regression: customize_breath_light_* entries altered!",
+    "Regression: screenwidth=\"1440\" missing!",
+    "CRLF found in my_product/build.prop!",
+    "Regression: ro.gfx.driver.0 present in my_product/build.prop!",
+    "Regression: persist.brightness.apollo != 0",
+    "Regression: persist.brightness.apollo.usehwc != 1",
+    "Regression: persist.oplus.display.minifps.normalize != false",
+    "Regression: ro.product.brand.sub != realme"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_cpu_ram_storage.py",
+   "size": 28957,
+   "syntax": "ok",
+   "doc": "Apply verified CPU, RAM, and Storage fixes to ColorOS 17.0.0.155 Port for Realme GT 2 Pro (RMX3301 / 216AC / ferrarri): 1. odm (work/port/odm): - Delete donor odm/etc/init/oplus_performance.rc and odm/bin/oplus_performance.sh (absent in GT2 stock; fixes 12GB Dalvik 256m inversion and",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXTRA_APP_HEAP_HASH": "7acf446b3504dc4f05ca4e5bf3c69ea4cae23a91da213e8cf2a3e5e7491f1170"
+   },
+   "asserts": [
+    "orms_core_config.xml copy mismatch",
+    "Missing \"etc/orms\" in work/port_odm_vendor.py gt2_dirs_and_files",
+    "New min_freq/lowend_plat_opt lines not in sys.boot_completed=1 block",
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "dalvik.vm.heapminfree",
+     "2m"
+    ],
+    [
+     "dalvik.vm.madvise.artfile.size",
+     "4294967295"
+    ],
+    [
+     "debug.sf.disable_client_composition_cache",
+     "0"
+    ],
+    [
+     "debug.sf.high_fps_early_gl_phase_offset_ns",
+     "-4000000"
+    ],
+    [
+     "debug.sf.high_fps_late_sf_phase_offset_ns",
+     "-4000000"
+    ],
+    [
+     "persist.bluetooth.a2dp_recovery",
+     "true"
+    ],
+    [
+     "persist.bluetooth.absvolume_support",
+     "true"
+    ],
+    [
+     "persist.bluetooth.choppy_heal.feature_mask",
+     "2"
+    ],
+    [
+     "persist.bluetooth.disableabsvol",
+     "false"
+    ],
+    [
+     "persist.bluetooth.enable_dynamic_absvol",
+     "true"
+    ],
+    [
+     "persist.bluetooth.leaudio_offload.disabled",
+     "false"
+    ],
+    [
+     "persist.sys.oplus.lmkd_super_critical_threshold_12g",
+     "1000"
+    ],
+    [
+     "persist.sys.oplus.lmkd_super_critical_threshold_16g",
+     "1200"
+    ],
+    [
+     "persist.sys.oplus.lmkd_super_critical_threshold_8g",
+     "800"
+    ],
+    [
+     "persist.sys.oplus.wmark_extra_free_kbytes_12g",
+     "73728"
+    ],
+    [
+     "persist.sys.oplus.wmark_extra_free_kbytes_16g",
+     "73728"
+    ],
+    [
+     "persist.sys.oplus.wmark_extra_free_kbytes_8g",
+     "65536"
+    ],
+    [
+     "persist.sys.ostats_pullerd.enable",
+     "0"
+    ],
+    [
+     "persist.sys.ostatsd.enable",
+     "0"
+    ],
+    [
+     "ro.build.version.ota",
+     "RMX3301_17.0.0.155_Dev_Eslam"
+    ],
+    [
+     "ro.oplus.image.my_product.version",
+     "216AC_1700_C.1.0.2026031621024436693878.8a47a36e"
+    ],
+    [
+     "ro.oplus.image.system_ext.brand",
+     "realme"
+    ],
+    [
+     "ro.oplus.osense.uaf_enable",
+     "true"
+    ],
+    [
+     "ro.oplus.osense.uaf_key_thread_enable",
+     "true"
+    ],
+    [
+     "ro.oplus.pipeline.region",
+     "EUEX"
+    ],
+    [
+     "ro.oplus.product.series",
+     "GT_series"
+    ],
+    [
+     "ro.oplus.server_url_1",
+     "https://fourier-newds01-eu.allawnos.com/autotime/dateandtime.xml?number="
+    ],
+    [
+     "ro.oplus.server_url_2",
+     "https://fourier-newds02-eu.allawnos.com/autotime/dateandtime.xml?number="
+    ],
+    [
+     "ro.product.authentication",
+     "0"
+    ],
+    [
+     "ro.sf.lcd_density",
+     "480"
+    ],
+    [
+     "ro.vendor.dolby.dax.version",
+     "DAX3_3.6.0.12_r1"
+    ],
+    [
+     "ro.vendor.oplus.radio.sar_regionmark",
+     "EUEX"
+    ],
+    [
+     "ro.vendor.oplus.regionmark",
+     "EUEX"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": [
+    [
+     "sha256",
+     "7acf446b3504dc4f…"
+    ]
+   ]
+  },
+  {
+   "name": "fix_cpu_uclamp_option1.py",
+   "size": 12128,
+   "syntax": "ok",
+   "doc": "Option 1 (Balanced Daily Driver) CPU responsiveness tuning for GT 2 Pro ColorOS 17 port. Enables /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive=1 in vendor/bin/init.kernel.post_boot-taro.sh while keeping ORMS Balanced frequency caps (1.79 / 1.88 / 2.28 GHz), GPU 818 MHz, and ssg I/O untouched.",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_VENDOR_UUID": "48a6bc91-ec4d-e875-26bd-a31b14733b47",
+    "ANCHOR": "setprop vendor.post_boot.parsed 1",
+    "LATENCY_BLOCK": "# GT2PRO_PORT_CPU_LATENCY_SENSITIVE\nif [ -w /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive ]; then\n\techo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive\nfi\n\n"
+   },
+   "asserts": [
+    "Regression: usb_offload.enable=false missing from vendor/build.prop",
+    "Regression: a2dp_offload.enable=true missing from vendor/build.prop",
+    "Regression: stale debug.egl.hw found in vendor/build.prop",
+    "Regression: AUDIO_FORMAT_PCM_32_BIT missing from sku_taro_qssi/audio_policy_configuration.xml",
+    "Regression: VM/SSG tuning block missing",
+    "Updated script contains CRLF!",
+    "Copied vendor.img SHA-256 mismatch!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -t",
+    "tool: zstd -lv",
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zip -b /tmp -0 -u images/vendor.img.zst"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_cpu_uclamp_option12.py",
+   "size": 7662,
+   "syntax": "ok",
+   "doc": "Option 1 + 2 (Snappy / Multitasking) CPU tuning for GT 2 Pro ColorOS 17 port. Keeps Option 1 (top-app/cpu.uclamp.latency_sensitive=1 + ORMS Balanced caps 1.79 / 1.88 / 2.28 GHz + Adreno 818 MHz + ssg I/O) and adds Option",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "OPTION12_BLOCK": "# GT2PRO_PORT_CPU_OPTION_1_2\nif [ -w /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive ]; then\n\techo 1 > /dev/cpuctl/top-app/cpu.uclamp.latency_sensitive\nfi\nif [ -w /dev/cpuctl/top-app/cpu.uclamp.min ]; then\n\techo 10 > /dev/cpuctl/top-app/cpu.uclamp.min\nfi\nif [ -w /proc/sys/walt/sched_upmigrate ]; then\n\techo 80 85 > /proc/sys/walt/sched_upmigrate\nfi\nif [ -w /proc/sys/walt/sched_downmigrate ]; then\n\techo 70 75 > /proc/sys/walt/sched_downmigrate\nfi\n\n"
+   },
+   "asserts": [
+    "Updated script contains CRLF!",
+    "Copied vendor.img SHA-256 mismatch!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zip -b /tmp -0 -u images/vendor.img.zst"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_gfx_anim_tuning.py",
+   "size": 9276,
+   "syntax": "ok",
+   "doc": "Apply Graphics & Animation Tuning for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 Port: 1. my_product/build.prop (UUID 816ad0af-373e-437c-8cf5-33b8a1c5b494): - Enable launcher app-launch blur: ro.launcher.blur.appLaunch=1 - Size HWUI caches for 1440x3216 QHD+ @ 120 Hz: ro.hwui.texture_cache_size=96",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "debug.egl.hw still present in vendor/build.prop"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "r_buffer_cache_size",
+     "12"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_gpu_display_cleanups.py",
+   "size": 10438,
+   "syntax": "ok",
+   "doc": "Clean up remaining NE2210 / PYB110 GPU & display hardware/package donor leftovers in ColorOS 17.0.0.155 Port for Realme GT 2 Pro (RMX3301 / 216AC / ferrarri): 1. my_product/build.prop: - Remove dangling ro.gfx.driver.0=com.oplus.gpudrivers.sm8450.api31 (APK absent in NE2210/PORT; com.qualcomm.qti.gp",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "debug.sf.disable_client_composition_cache",
+     "0"
+    ],
+    [
+     "debug.sf.high_fps_early_gl_phase_offset_ns",
+     "-4000000"
+    ],
+    [
+     "debug.sf.high_fps_late_sf_phase_offset_ns",
+     "-4000000"
+    ],
+    [
+     "persist.bluetooth.a2dp_recovery",
+     "true"
+    ],
+    [
+     "persist.bluetooth.choppy_heal.feature_mask",
+     "2"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_hans_bg_music_freeze.py",
+   "size": 8784,
+   "syntax": "ok",
+   "doc": "Fix ColorOS HANS StrictMode-3 4-Second Background / Lockscreen Music App Freeze for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 Port: 1. my_region/etc/extension/com.oplus.oplus-feature.xml: - Remove `<oplus-feature name=\"oplus.software.hans_restriction\"/>` (inherited from CN NE2210 donor; absent in",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_MY_REGION_UUID": "478fea98-db3d-6754-4fbe-b79306560db4"
+   },
+   "asserts": [
+    "CRLF found in my_region com.oplus.oplus-feature.xml",
+    "oplus.software.hans_restriction still present!",
+    "Repacked my_region.img UUID mismatch!",
+    "Decompressed SHA-256 mismatch on my_region.img.zst"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_hw_audit_polish.py",
+   "size": 13716,
+   "syntax": "ok",
+   "doc": "Apply Hardware Audit Polish Fixes for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 Port: 1. my_product (UUID 816ad0af-373e-437c-8cf5-33b8a1c5b494): - Fix donor leftover screenwidth=\"1272\" -> screenwidth=\"1440\" in my_product/etc/sys_resolution_switch_config.xml - Regression-check 2-nit LTPO (oplus_vr",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "HIRES_USB_RATES": "44100 48000 88200 96000 176400 192000 352800 384000"
+   },
+   "asserts": [
+    "CRLF found in sys_resolution_switch_config.xml",
+    "CRLF found in sku_taro_qssi/audio_policy_configuration.xml",
+    "Expected exactly 1 oplus.software.radio.no_band_selections line",
+    "CRLF found in my_region com.oplus.oplus-feature.xml"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.brightness.apollo",
+     "0"
+    ],
+    [
+     "persist.oplus.display.minifps.normalize",
+     "false"
+    ],
+    [
+     "samplingRates",
+     "\""
+    ],
+    [
+     "vendor.audio.feature.a2dp_offload.enable",
+     "true"
+    ],
+    [
+     "vendor.audio.feature.usb_offload.enable",
+     "false"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_lockscreen_brightness.py",
+   "size": 13857,
+   "syntax": "ok",
+   "doc": "Fix Lockscreen vs. Homescreen Brightness Mismatch for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 Port: 1. my_product/build.prop: - Keep persist.brightness.apollo=0 and persist.brightness.apollo.usehwc=1 (ColorOS 17 SurfaceFlinger rejects Binder tx 99992 in applyApolloDCMode with SecurityException ",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_MY_PRODUCT_UUID": "816ad0af-373e-437c-8cf5-33b8a1c5b494",
+    "GT2_APOLLO_YS": "827,827,928,1282,1600,1930,2556,3093,3464,3536,3572,3572,3572,3589,3589,3589,3609,3609,3626,3626,3641,3641,3659,3694,3794,3874,3947,4025,4094,4159,4188,4202,4217,4240,4253,4263,4276,4293,4304,4317,4344,4365,4383,4629,4960,5288,5546,5786,6003,6100,6512,6812,7032,7202,7382,7546,7792,8191"
+   },
+   "asserts": [
+    "CRLF found in my_product/build.prop",
+    "CRLF in oplus.product.display_features.xml",
+    "CRLF in oplus.product.feature_multimedia_unique.xml",
+    "fingerprint_disable_dimlayer must be present (GT2 stock; disables UDFPS dim layer, live-verified fix for post-unlock stale brightness on lit lockscreen)",
+    "Repacked UUID mismatch!",
+    "Decompressed SHA-256 mismatch on my_product.img.zst"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.oplus.display.disable_dynamic_offset",
+     "1"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_lockscreen_hwc_and_charging_ota.py",
+   "size": 8030,
+   "syntax": "ok",
+   "doc": "Align lockscreen HWC Apollo brightness and Smart Charging features with GT2 Pro OTA. 1. my_product/build.prop: - Set persist.brightness.apollo.usehwc=1 (matching NE2210 ColorOS 17 and enabling AnimationStepper.mIsApolloSupport while keeping persist.brightness.apollo=0 to avoid OplusFeatureDCBackligh",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "GT2_BATTERY_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\n<extend_features>\n    <app_feature name=\"com.oplus.battery.support.smart_refresh\" />\n</extend_features>\n"
+   },
+   "asserts": [
+    "CRLF found in my_product/build.prop!",
+    "Regression: ro.gfx.driver.0 present!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_ltpo_vrr.py",
+   "size": 12971,
+   "syntax": "ok",
+   "doc": "Fix LTPO / ADFR 2.0 Variable Refresh Rate (VRR) for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 Port: Root Cause: work/port/my_product/etc/oplus_vrr_config.json was GT2's 2022 schema (version: 20220104, hw_enable: false, missing ColorOS 17 VRR keys such as pdfr, refreshrate_director,",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_MY_PRODUCT_UUID": "816ad0af-373e-437c-8cf5-33b8a1c5b494"
+   },
+   "asserts": [
+    "CRLF found in oplus_vrr_config.json",
+    "CRLF found in my_product/build.prop",
+    "Repacked UUID mismatch!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.brightness.apollo",
+     "0"
+    ],
+    [
+     "persist.brightness.apollo.usehwc",
+     "1"
+    ],
+    [
+     "persist.oplus.display.minifps.normalize",
+     "false"
+    ],
+    [
+     "persist.oplus.display.vrr",
+     "1"
+    ],
+    [
+     "persist.oplus.display.vrr.adfr",
+     "2"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_p1_lockscreen_aod_region.py",
+   "size": 20744,
+   "syntax": "ok",
+   "doc": "P1 fixes from the stock GT2 Pro (COS15) vs ColorOS 17 port comparison (lockscreen / AOD / fingerprint / region), for the ColorOS 17.0.1.201_RMX3301_GT2Pro_Port.zip port: 1. my_product: restore stock etc/extension/feature_common_com.android.systemui.xml with com.android.systemui.disable_fp_blind_unlo",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "AOD_HOST_KEY": "com.oplus.aod.support_app_host",
+    "AOD_HOST_ARGS": "String:https://aodscene-service-fr.allawnos.com",
+    "LOCK_URL_KEY": "com.oplus.lockassistant.region_assistant_server_url",
+    "LOCK_URL_ARGS": "String:https://regionlock-dist-fr.allawnos.com/",
+    "LOCK_BATCH_KEY": "com.oplus.lockassistant.support_region_batch_unlock",
+    "LOCK_POLICY_KEY": "com.oplus.lockassistant.region_assistant_server_policy_url",
+    "FEATURE_COMMON_STOCK": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<extend_features>\n    <app_feature name=\"com.android.systemui.disable_fp_blind_unlock\"/>\n</extend_features>\n"
+   },
+   "asserts": [
+    "one_key_power_save changed!",
+    "support_app_host present with wrong args",
+    "policy_url still present alongside server_url",
+    "aod_not_exp_theme reappeared after fix",
+    "corrupt ZIP member"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.oplus.image.my_region.type",
+     "CN_all"
+    ],
+    [
+     "ro.oplus.image.my_region.type",
+     "EUEX_all"
+    ],
+    [
+     "ro.oplus.pipeline.region",
+     "EUEX"
+    ],
+    [
+     "ro.vendor.oplus.regionmark",
+     "EUEX"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_p2_p3_lockscreen_aod_hal.py",
+   "size": 14999,
+   "syntax": "ok",
+   "doc": "P2/P3 follow-ups from the stock GT2 Pro (COS15) vs ColorOS 17 port comparison, building on fix_p1_lockscreen_aod_region.py, for ColorOS17.0.1.201_RMX3301_GT2Pro_Port.zip: P2.4 my_product: com.oplus.systemui.panoramic_aod.enable true -> false in etc/extension/com.oplus.app-features.xml. Stock GT2 has",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "PANORAMIC_KEY": "com.oplus.systemui.panoramic_aod.enable"
+   },
+   "asserts": [
+    "corrupt ZIP member"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_panel_brightness_stock_align.py",
+   "size": 18860,
+   "syntax": "ok",
+   "doc": "Align panel / brightness / sensor-adjacent config in the ColorOS 17.0.1.201 GT2 Pro port to stock GT2 Pro (COS15) values where the port currently carries donor (OP16) or earlier custom values. Sensor configs themselves already match stock 100% (odm/etc/sensor 12/12,",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "donor tables still present",
+    "corrupt ZIP member"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.oplus.display.cwb.debug",
+     "0"
+    ],
+    [
+     "persist.oplus.display.regionsampling.animation",
+     "1"
+    ],
+    [
+     "persist.oplus.display.surfaceflinger.regionsampling.cwb",
+     "0"
+    ],
+    [
+     "persist.oplus.display.surfaceflinger.screenshot.cwb",
+     "0"
+    ],
+    [
+     "persist.vendor.oplus.display.cwb.debug",
+     "0"
+    ],
+    [
+     "persist.vendor.oplus.display.cwb.dump",
+     "0"
+    ],
+    [
+     "ro.oplus.display.brightness.min_settings.rm",
+     "1,2,25,4.0,2.5#0"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_powerbank_and_powersave.py",
+   "size": 19497,
+   "syntax": "ok",
+   "doc": "Fix Powerbank Charging & Power-Saving Subsystems in ColorOS 17.0.0.155 Port for Realme GT 2 Pro (RMX3301 / 216AC / ferrarri): 1. my_product: - Restore oplus.hardware.wired_reverse_charging in my_product/etc/extension/com.oplus.oplus-feature.xml (gates SystemUI USB-C DRP role switching SINK <-> SOURC",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "com.oplus.battery.one_key_power_save",
+     "false."
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": [
+    [
+     "ver",
+     "542.8.8"
+    ]
+   ]
+  },
+  {
+   "name": "fix_powerbank_charging_speed.py",
+   "size": 18092,
+   "syntax": "ok",
+   "doc": "Idempotent, self-verifying powerbank charging-speed patch script for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 port. Performs 3 offline edits (no EROFS/ZIP repacking, no adb/fastboot): 1. port/my_product/etc/extension/feature_com.android.battery.xml - Remove os.charge.settings.longchargeprotectio",
+   "local_imports": [],
+   "consts": {
+    "DTBO_FINGERPRINT_PROP": "com.android.build.dtbo.fingerprint:qti/taro/taro:12/SKQ1.221119.001/1760406756147:user/release-keys"
+   },
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_powerkey_torch.py",
+   "size": 8593,
+   "syntax": "ok",
+   "doc": "Re-enable turning off the flashlight with the power button in GT 2 Pro ColorOS 17 port. Removes <oplus-feature name=\"oplus.software.powerkey_disbale_turnoff_torch\"/> from system_ext/etc/permissions/com.oplus.features_config.xml, repacks system_ext.img, compresses system_ext.img.zst, and updates Colo",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_SYSTEM_EXT_UUID": "479c68dd-7417-970c-dcc7-28885fdc05a2",
+    "DISABLING_FEATURE": "oplus.software.powerkey_disbale_turnoff_torch"
+   },
+   "asserts": [
+    "Missing color_split_feature!",
+    "Updated XML contains CRLF!",
+    "Copied system_ext.img SHA-256 mismatch!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zip -b /tmp -0 -u images/system_ext.img.zst"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_region_and_chg_usb.py",
+   "size": 19133,
+   "syntax": "ok",
+   "doc": "Apply verified my_region EUEX & Charging/USB-C cleanups to ColorOS 17.0.0.155 Port for Realme GT 2 Pro (RMX3301 / 216AC / ferrarri): 1. my_product: - Remove NE2210 donor oplus.software.chg.wired_powerbank_info_support from my_product/etc/extension/com.oplus.oplus-feature.xml. 2. odm: - Comment out d",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "wlschgd must remain untouched!",
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.oplus.image.my_region.type",
+     "CN_all"
+    ],
+    [
+     "ro.oplus.pipeline.region",
+     "EUEX"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_rom_bt_usb_debloat.py",
+   "size": 10521,
+   "syntax": "ok",
+   "doc": "Fixes on ColorOS 17.0.0.155 Port for Realme GT 2 Pro (RMX3301): 1. Restore native Qualcomm SM8450 (taro) PAL Bluetooth A2DP & USB-C Audio routing + offload props across vendor, my_product, and system_ext (fixes Bluetooth not working & USB-C audio playback).",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Exceeded super group limit!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_screenshot_speed.py",
+   "size": 7114,
+   "syntax": "ok",
+   "doc": "Speed up screenshot capture via DPU CWB and background exemptions (0% battery cost). Updates `my_product`: 1. `build.prop`: sets `persist.oplus.display.surfaceflinger.screenshot.cwb=1` so SurfaceFlinger uses Qualcomm DPU hardware Concurrent WriteBack (CWB) for QHD+ screenshots instead of full-buffer",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "SCREENSHOT_XML_CONTENT": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<config>\n    <allow-in-power-save package=\"com.oplus.screenshot\" />\n    <bg-restriction-exemption package=\"com.oplus.screenshot\" />\n</config>\n"
+   },
+   "asserts": [
+    "CRLF detected in my_product/build.prop!",
+    "Regression: apps.bard missing from privapp XML!",
+    "Regression: NEXT_GEN_ASSISTANT missing!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_sensors_ssc_stock.py",
+   "size": 9866,
+   "syntax": "ok",
+   "doc": "Restore the STOCK GT2 Pro sensors.ssc.so (Snapdragon Sensor Core HAL lib, light/proximity sensor path) into the port vendor partition. Audit finding (panel/brightness/sensor HAL review, port vs stock GT2): - HAL binaries: 6 identical, 2 different (display allocator = rebuild hash",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "LIB_REL": "lib64/sensors.ssc.so"
+   },
+   "asserts": [
+    "repacked UUID mismatch",
+    "zstd window too large",
+    "zst decompressed SHA mismatch",
+    "corrupt ZIP member",
+    "vendor.img.zst not ZIP_STORED",
+    "ZIP size mismatch",
+    "ZIP CRC mismatch",
+    "ZIP hash mismatch"
+   ],
+   "reads": [
+    "images/vendor.img.zst"
+   ],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zip -b -0 -u images/vendor.img.zst",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_sf_fod_boost.py",
+   "size": 15190,
+   "syntax": "ok",
+   "doc": "Disable SurfaceFlinger FingerPrint boost syscall in the OP16-donor system partition (GT2 Pro ColorOS 17.0.1.201 port): The port SF (no Apollo engine, unlike GT2 stock SF) raises whole-panel brightness globally on fingerprint highlight via a vendor syscall reached from the \"FingerPrint",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "EXPECTED_SYSTEM_UUID": "de94fb7d-eebd-5063-a40b-aca1a1c5bbe7"
+   },
+   "asserts": [
+    "matrix tail ret missing",
+    "matrix fn ret missing",
+    "Repacked UUID mismatch!",
+    "Exceeded super limit",
+    "zst decompressed SHA mismatch",
+    "system.img.zst must be ZIP_STORED",
+    "ZIP entry CRC/size mismatch"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_slider_min8.py",
+   "size": 13659,
+   "syntax": "ok",
+   "doc": "Slider minimum brightness = raw 8 (not 0) for the ColorOS 17.0.1.201 GT2 Pro port: 1. Gt2FpFrameworkOverlay (product/overlay, priority 900): config_screenBrightnessSettingMinimumFloat 0.001954079 (raw ~16) -> 8/8191 (raw 8). This float is what the QS/Settings slider and the auto-brightness mapping u",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "OLD_FLOAT": "0.001954079"
+   },
+   "asserts": [
+    "min float resource not found in rebuilt overlay",
+    "brightness_table min=\"4\" not found",
+    "corrupt ZIP member"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_usbc_headphone_audio.py",
+   "size": 15581,
+   "syntax": "ok",
+   "doc": "Fix Type-C Headphone 5-Second Audio Stop on Lockscreen / Background App Switch for Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17 Port: 1. vendor/build.prop: - Disable PAL USB hardware offload & burst mode so AudioFlinger standby + offload pstimeout",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_VENDOR_UUID": "48a6bc91-ec4d-e875-26bd-a31b14733b47"
+   },
+   "asserts": [
+    "CRLF found in vendor/build.prop",
+    "Missing <config_lpm><use_disable_lpm>1</use_disable_lpm>",
+    "Repacked vendor.img UUID mismatch!",
+    "Decompressed SHA-256 mismatch on vendor.img.zst"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_vdlkm_and_oplus_audit.py",
+   "size": 27379,
+   "syntax": "ok",
+   "doc": "Fix verified vendor_dlkm.img and my_*/odm/vendor/system_ext OPLUS bugs in the Realme GT 2 Pro (RMX3301 / 216AC / ferrarri) ColorOS 17.0.0.155 port. Modified images (all temp work & zstd/zip staging run in /tmp): 1. vendor_dlkm.img (ext2, UUID c662076c-454e-4c4e-8d03-6659d98d277b) 2. my_product.img (",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "UNIFIED_CRYPTOENG_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\n<permissions>\n    <library name=\"vendor-oplus-hardware-cryptoeng-V1.0\"\n          file=\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1.0-java.jar\"/>\n    <library name=\"vendor-oplus-hardware-cryptoeng\"\n          file=\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1-java.jar\"/>\n</permissions>\n"
+   },
+   "asserts": [
+    "Exceeded super group limit!",
+    "Mismatch between deduplicated modules.load and /lib/modules/*.ko"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "file",
+     "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1-java.jar\"/>"
+    ],
+    [
+     "file",
+     "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1.0-java.jar\"/>"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -t -q",
+    "tool: zstd -lv",
+    "tool: zstd -q -T0 --ultra -22 --long=27 -f -o"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_video_and_bypass_dtbo.py",
+   "size": 13192,
+   "syntax": "ok",
+   "doc": "Fix Qualcomm C2 video decoder green striping & enable binary-safe Bypass Charging DTBO. 1. dtbo.img: Inserts empty `oplus,plc_support;` into `/fragment@42/__overlay__` of `work/gt2_stock/dtbo.img` using `libfdt.so` in-place (preserving all audio DTBO phandles/__fixups__ byte-for-byte), packs via `mk",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "Copied dtbo.img SHA-256 mismatch!",
+    "CRLF line endings found in my_product/build.prop!",
+    "ro.gfx.driver.0 still present in my_product/build.prop!",
+    "Regression: screenwidth=\"1440\" missing!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 -19 --long=27 -f -o",
+    "tool: zip -b /tmp -0 -u",
+    "tool: zip -b /tmp -u images/dtbo.img"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_video_skiagl.py",
+   "size": 6276,
+   "syntax": "ok",
+   "doc": "Switch Android 17 HWUI + SurfaceFlinger from Adreno 12 Vulkan to SkiaGL/GLES. Live capture showed Facebook Reels decodes AV1 in-process via dav1d-worker and hands planar YUV buffers to SurfaceFlinger / HWUI running on Android 12's vulkan.adreno.so (`RE Vulkan (Ganesh)` +",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "CRLF line endings found in vendor/build.prop!",
+    "debug.hwui.renderer still present in vendor/build.prop!",
+    "debug.renderengine.backend still present in vendor/build.prop!",
+    "Regression: vendor.oplus.dalvik.vm.heapmaxfree altered!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "fix_vrr_dark_snap.py",
+   "size": 7795,
+   "syntax": "ok",
+   "doc": "Set balanced 12-nit LTPO 2.0 VRR low-brightness floor in oplus_vrr_config.json. Avoids Samsung E4 LTPO gamma-curve \"lighter snaps\" at pitch-dark brightness (2-11 nits) while allowing smooth 1-120 Hz VRR scaling at indoor brightness (>= 12 nits, ~15-20% slider): 1. Updates `my_product/etc/oplus_vrr_c",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {},
+   "asserts": [
+    "CRLF detected in oplus_vrr_config.json!",
+    "Regression: screenshot.cwb=1 missing!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.oplus.display.surfaceflinger.screenshot.cwb",
+     "1"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "port_155_display_camera.py",
+   "size": 15044,
+   "syntax": "ok",
+   "doc": "Port the display / panel / auto-brightness / fingerprint-lockscreen settings and the OplusCamera stack from the 17.0.0.155 Dev_Eslam port (stored on the Data partition) into the current 17.0.1.201 port. Source ZIP (extracted by this session): /run/media/eslam/Data/ColorOS17.0.0.155_RMX3301_GT2Pro_Po",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "corrupt ZIP member"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "persist.oplus.display.vrr.high.load.refresh.rate",
+     "1"
+    ],
+    [
+     "persist.oplus.display.vrr.pdfr",
+     "1"
+    ],
+    [
+     "ro.oplus.display.switch.size",
+     "1"
+    ],
+    [
+     "ro.oplus.lcd.display.screen.underlightsensor.region",
+     "1050,0,1120,20"
+    ],
+    [
+     "sys.oplus.display.refreshrate_thread",
+     "true"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "port_charger_hal_v12.py",
+   "size": 28923,
+   "syntax": "ok",
+   "doc": "Idempotent, self-verifying charger HAL V12 alignment for the Realme GT 2 Pro (RMX3301 / 216AC) ColorOS 17.0.1.201 port. Why: - port `system_ext` was rebased to 17.0.1.201 and ships `vendor.oplus.hardware.charger-V12-java.jar` / `-V12-ndk.so` (Java + NDK clients), - while port `odm` still",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "ODM_UUID": "747cfd94-2ecb-4f73-a515-2f4bd8c22fa5",
+    "STATS_LIB_NAME": "android.frameworks.stats-V1-ndk.so",
+    "STATS_LIB_SHA256": "915073024c63d9b9fad16cb98362ae527b1db3416ddbb8953d4d316ff6c48da1",
+    "LIBCPP64_SHA256": "cb118e98c74d3454858921123b9b51ba13df9cad7dfa141dd892c453661a4d78",
+    "LIBCPP32_SHA256": "7643c0eee93812b9cc2e7834f947b1065989a8ea75b443f8f3d9a9f0064fa6e8",
+    "THERMAL_SHA256": "b74aac6f5e45e2264dbe9009c60c79d8eec8275eab325bb38340d75558cc305d",
+    "OSENSE64_SHA256": "d4181c26366ceda5ec9cf4b47b6bb6fccddb3a46cc8498dfa537669472b7fcd8",
+    "RC_REL": "etc/init/vendor.oplus.hardware.charger-V12-service.rc"
+   },
+   "asserts": [
+    "unexpected stats lib source",
+    "unexpected thermal config hash",
+    "unexpected osense client hash",
+    "V12 service missing/not executable",
+    "stats NDK lib missing from odm/lib64 (vendor namespace)",
+    "stats NDK lib hash mismatch",
+    "per-project thermal config missing",
+    "thermal config at 216AC path differs from GT2 flat file",
+    "stale fs_config entries remain",
+    "stale file_contexts entries remain",
+    "helper services not disabled in rc",
+    "repacked odm.img UUID mismatch",
+    "zstd decompressed SHA-256 mismatch",
+    "corrupt ZIP member",
+    "odm.img.zst not ZIP_STORED",
+    "ZIP odm.img.zst size mismatch",
+    "ZIP odm.img.zst CRC mismatch",
+    "ZIP odm.img.zst content hash mismatch"
+   ],
+   "reads": [
+    "images/odm.img.zst"
+   ],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zip -b -0 -u images/odm.img.zst",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": [
+    [
+     "sha256",
+     "4db54eb2742e0e9a…"
+    ],
+    [
+     "sha256",
+     "73e5299aa05f4d64…"
+    ],
+    [
+     "sha256",
+     "7643c0eee93812b9…"
+    ],
+    [
+     "sha256",
+     "915073024c63d9b9…"
+    ],
+    [
+     "sha256",
+     "b74aac6f5e45e226…"
+    ],
+    [
+     "sha256",
+     "b9f418afd0e1eba1…"
+    ],
+    [
+     "sha256",
+     "cb118e98c74d3454…"
+    ],
+    [
+     "sha256",
+     "d4181c26366ceda5…"
+    ]
+   ]
+  },
+  {
+   "name": "port_odm_vendor.py",
+   "size": 22693,
+   "syntax": "ok",
+   "doc": "",
+   "local_imports": [],
+   "consts": {
+    "BLUETOOTH_POLICY_7_0": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Bluetooth Audio HAL 7.0 (AOSP Software A2DP + Hearing Aid - full AudioFlinger volume control) -->\n<module name=\"bluetooth\" halVersion=\"2.0\">\n    <mixPorts>\n        <!-- A2DP Audio Ports -->\n        <mixPort name=\"a2dp output\" role=\"source\"/>\n        <!-- Hearing AIDs Audio Ports -->\n        <mixPort name=\"hearing aid output\" role=\"source\">\n            <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n                     samplingRates=\"24000 16000\"\n                     channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n        </mixPort>\n    </mixPorts>\n    <devicePorts>\n        <!-- A2DP Audio Ports -->\n        <devicePort tagName=\"BT A2DP Out\" type=\"AUDIO_DEVICE_OUT_BLUETOOTH_A2DP\" role=\"sink\">\n            <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n                     samplingRates=\"44100 48000 88200 96000\"\n                     channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n        </devicePort>\n        <devicePort tagName=\"BT A2DP Headphones\" type=\"AUDIO_DEVICE_OUT_BLUETOOTH_A2DP_HEADPHONES\" role=\"sink\">\n            <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n                     samplingRates=\"44100 48000 88200 96000\"\n                     channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n        </devicePort>\n        <devicePort tagName=\"BT A2DP Speaker\" type=\"AUDIO_DEVICE_OUT_BLUETOOTH_A2DP_SPEAKER\" role=\"sink\">\n            <profile name=\"\" format=\"AUDIO_FORMAT_PCM_16_BIT\"\n                     samplingRates=\"44100 48000 88200 96000\"\n                     channelMasks=\"AUDIO_CHANNEL_OUT_STEREO\"/>\n        </devicePort>\n        <!-- Hearing AIDs Audio Ports -->\n        <devicePort tagName=\"BT Hearing Aid Out\" type=\"AUDIO_DEVICE_OUT_HEARING_AID\" role=\"sink\"/>\n    </devicePorts>\n    <routes>\n        <route type=\"mix\" sink=\"BT A2DP Out\"\n               sources=\"a2dp output\"/>\n        <route type=\"mix\" sink=\"BT A2DP Headphones\"\n               sources=\"a2dp output\"/>\n        <route type=\"mix\" sink=\"BT A2DP Speaker\"\n               sources=\"a2dp output\"/>\n        <route type=\"mix\" sink=\"BT Hearing Aid Out\"\n               sources=\"hearing aid output\"/>\n    </routes>\n</module>\n"
+   },
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "channelMasks",
+     "\"AUDIO_CHANNEL_OUT_STEREO\"/>"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": [
+    [
+     "ver",
+     "5.10.236"
+    ]
+   ]
+  },
+  {
+   "name": "port_step5.py",
+   "size": 9865,
+   "syntax": "ok",
+   "doc": "",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "GOOGLE_EXPERIENCE_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<config>\n    <feature name=\"com.google.android.feature.GOOGLE_BUILD\" />\n    <feature name=\"com.google.android.feature.GOOGLE_EXPERIENCE\" />\n    <feature name=\"com.google.android.feature.EXCHANGE_6_2\" />\n</config>\n"
+   },
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "rebase_1701_my_product.py",
+   "size": 68652,
+   "syntax": "ok",
+   "doc": "Idempotent rebase script for work/port/my_product (OP16 17.0.1.201 base -> Realme GT 2 Pro RMX3301 / 216AC). Owns ONLY work/port/my_product (+ work/port/config/my_product_{fs_config,file_contexts}). Uses work/*.py, work/unpacked/gt2/my_product/, and work/keep_bridge/port_155_assets/my_product/ as re",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "EXTRA_APP_HEAP_HASH": "7acf446b3504dc4f05ca4e5bf3c69ea4cae23a91da213e8cf2a3e5e7491f1170",
+    "GOOGLE_EXPERIENCE_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<config>\n    <feature name=\"com.google.android.feature.GOOGLE_BUILD\" />\n    <feature name=\"com.google.android.feature.GOOGLE_EXPERIENCE\" />\n    <feature name=\"com.google.android.feature.EXCHANGE_6_2\" />\n    <feature name=\"com.google.android.feature.NEXT_GEN_ASSISTANT\" />\n</config>\n",
+    "ANDROID_FEAT_XML": "<oplus-config>\n    <!-- QCOM & Oplus X-Axis Linear Motor / Richtap Haptics (fixed inside root tag) -->\n    <oplus-feature name=\"oplus.software.vibrator_qcom_lmvibrator\" />\n    <oplus-feature name=\"oplus.software.vibrator_lmvibrator\" />\n    <oplus-feature name=\"oplus.software.vibrator_richctap\" />\n    <oplus-feature name=\"oplus.hardware.vibrator_xlinear_type\" />\n    <oplus-feature name=\"oplus.software.vibration_keyboard_convert\" />\n\n    <!-- Biometrics (Optical UDFPS + Face) -->\n    <oplus-feature name=\"oplus.software.face_closeeye_detect\" />\n    <oplus-feature name=\"oplus.software.face_nopowerblock\" />\n    <oplus-feature name=\"oplus.software.fingeprint_optical_enabled\" />\n\n    <!-- Display / Input / System -->\n    <oplus-feature name=\"oplus.software.display.refreshrate_default_smart\" />\n    <oplus-feature name=\"oplus.software.display.refreshrate_default_override\" />\n    <oplus-feature name=\"oplus.software.keep_alive\" />\n    <oplus-feature name=\"oplus.software.wake_up_arouse_support\" />\n    <oplus-feature name=\"oplus.software.gesture_proximitysensor\" />\n    <oplus-feature name=\"oplus.software.scroll.animation_opt\" />\n    <oplus-feature name=\"oplus.typecotg.connection.menu.support\" />\n    <oplus-feature name=\"oplus.software.dynamic_report_rate\" />\n    <oplus-feature name=\"oplus.software.navbar_hidden_contextual_search\" />\n</oplus-config>\n",
+    "GT2_BATTERY_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\n<extend_features>\n    <app_feature name=\"com.oplus.battery.support.smart_refresh\" />\n</extend_features>\n",
+    "FERRARI_EXTEND_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<extend_features>\n    <!-- Super multi-screen shortcut switch on control center -->\n    <app_feature name=\"com.android.systemui.support_onelauncher\"/>\n    <!-- Move DC dimming toggle to Developer Options for Ferrari -->\n    <app_feature name=\"com.android.settings.move_dc_to_develop\"/>\n    <!-- Keep auto-brightness state across reboots for Ferrari -->\n    <app_feature name=\"com.android.systemui.keep_auto_brightness\"/>\n    <!-- Disable launcher folder ads & content recommendations -->\n    <app_feature name=\"com.android.launcher.folder_content_recommend_disable\"/>\n    <app_feature name=\"com.android.launcher.rm_disable_folder_footer_ad\"/>\n    <app_feature name=\"com.coloros.games_support_wifi_signal\"/>\n</extend_features>\n",
+    "SCREENSHOT_XML_CONTENT": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<config>\n    <allow-in-power-save package=\"com.oplus.screenshot\" />\n    <bg-restriction-exemption package=\"com.oplus.screenshot\" />\n</config>\n"
+   },
+   "asserts": [
+    "CRLF in my_product/build.prop"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "package",
+     "\"com.oplus.overlay.contextualsearch\""
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": [
+    [
+     "sha256",
+     "7acf446b3504dc4f…"
+    ]
+   ]
+  },
+  {
+   "name": "rebase_1701_stock_region.py",
+   "size": 27666,
+   "syntax": "ok",
+   "doc": "Idempotent rebase script for OP16 (PYB110_17.0.1.201) -> Realme GT 2 Pro (RMX3301 / 216AC). Owns ONLY: - work/port/my_stock - work/port/my_region - work/port/my_manifest - work/port/my_carrier (Does NOT touch odm, vendor, system, system_ext, product, my_product.)",
+   "local_imports": [],
+   "consts": {},
+   "asserts": [
+    "CRITICAL: FindMyPhone missing!",
+    "Missing ro.build.oplus_ext_partitions in my_manifest/build.prop",
+    "FindMyPhone must NEVER be deleted!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.build.version.security_patch",
+     "2026-11-01"
+    ],
+    [
+     "ro.product.first_api_level",
+     "31"
+    ],
+    [
+     "ro.vendor.build.security_patch",
+     "2026-03-01"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "rebase_1701_system_ext.py",
+   "size": 27022,
+   "syntax": "ok",
+   "doc": "Idempotent rebase script for work/port/system_ext (and verification of system & product) on ColorOS 17.0.1 (OP16 PYB110_17.0.1.201) for Realme GT 2 Pro (RMX3301 / 216AC). Owned partitions (ONLY): work/port/system_ext, work/port/system, work/port/product, and work/port/config/system_ext_{fs_config,fi",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "RUS_VERSION": "2099123101",
+    "DEFAULT_5G_COUNTRIES": "CN,IN,US,EG,SA,AE,QA,KW,BH,OM,JO,LB,IQ,MA,TN,DZ,LY,GB,DE,FR,IT,ES,NL,PL,BE,SE,FI,DK,NO,CH,AT,CZ,GR,PT,RO,BG,HU,HR,IE,SK,SI,EE,LV,LT,LU,CY,MT,TR,RU,UA,CA,AU,NZ,SG,MY,TH,ID,PH,VN,PK,BD,BR,MX,ZA,JP",
+    "SOFTAP_160M_COUNTRIES": "CN,EG,US,GB,DE,FR,AE,SA",
+    "BAND1_COUNTRIES": "EG,JO,MA,TN,DZ,ET,MM,JP",
+    "UNIFIED_CRYPTOENG_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\n<permissions>\n    <library name=\"vendor-oplus-hardware-cryptoeng-V1.0\"\n          file=\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1.0-java.jar\"/>\n    <library name=\"vendor-oplus-hardware-cryptoeng\"\n          file=\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1-java.jar\"/>\n</permissions>\n"
+   },
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "file",
+     "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1-java.jar\"/>"
+    ],
+    [
+     "file",
+     "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1.0-java.jar\"/>"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "rebuild_1701_display.py",
+   "size": 9954,
+   "syntax": "ok",
+   "doc": "Rebuild my_product.img for the ColorOS 17.0.1.201 GT2 Pro port with the finalized single-source display policy, recompress it, and update the 201 ZIP. Policy (all owned by the ROM, never by the KSU module): * persist.brightness.apollo=0 (Apollo SF Binder tx 99992",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_UUID": "816ad0af-373e-437c-8cf5-33b8a1c5b494"
+   },
+   "asserts": [
+    "CRLF in build.prop",
+    "CRLF in multimedia_unique.xml",
+    "Repacked UUID mismatch",
+    "decompressed SHA mismatch"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zip -b /tmp -0 -u images/my_product.img.zst",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "restore_old_camera_155.py",
+   "size": 19918,
+   "syntax": "ok",
+   "doc": "Restore the GT2-stock OplusCamera 5.020.849 (vc40028) stack into the 201 port my_product, reverting §14 (former work/fix_camera_apex_upgrade.py, now deleted; this is the ONLY remaining camera patch script). Why: the donor PYB110 camera APEX stack (7.012.185) cannot run on the GT2 vendor/HAL",
+   "local_imports": [
+    "port_odm_vendor",
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "MY_PRODUCT_UUID": "816ad0af-373e-437c-8cf5-33b8a1c5b494",
+    "ODM_UUID": "747cfd94-2ecb-4f73-a515-2f4bd8c22fa5",
+    "VENDOR_UUID": "48a6bc91-ec4d-e875-26bd-a31b14733b47",
+    "EXPECTED_OLD_APK_SHA256": "9193280507b65cd35b0dda690d86a9f041392ba832fe5b036900207e409f0850"
+   },
+   "asserts": [
+    "Restored APK hash mismatch!",
+    "Camera APEX still in packed odm.img!"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": [
+    [
+     "sha256",
+     "11b950e005946dc6…"
+    ],
+    [
+     "sha256",
+     "25d331a2f8aaeb69…"
+    ],
+    [
+     "sha256",
+     "2c45656fb3dd99ad…"
+    ],
+    [
+     "sha256",
+     "9193280507b65cd3…"
+    ],
+    [
+     "sha256",
+     "d4181c26366ceda5…"
+    ]
+   ]
+  },
+  {
+   "name": "restore_stock_screenzoom.py",
+   "size": 3452,
+   "syntax": "ok",
+   "doc": "Restore exact stock GT2 Pro OTA screenzoom & resolution props in work/port/my_product/build.prop, repack my_product.img preserving UUID 816ad0af-373e-437c-8cf5-33b8a1c5b494, verify fsck.erofs & super budget, update ColorOS17.0.0.155_RMX3301_GT2Pro_Port.zip, and verify all 31/31 CRC-32s.",
+   "local_imports": [
+    "apply_final_audit_fixes"
+   ],
+   "consts": {
+    "EXPECTED_UUID": "816ad0af-373e-437c-8cf5-33b8a1c5b494"
+   },
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [
+    [
+     "ro.sf.lcd_density",
+     "480"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zip -0 -u images/my_product.img"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "revert_fp_rros_to_my_product.py",
+   "size": 11431,
+   "syntax": "ok",
+   "doc": "Revert P3.7 (fix_p2_p3_lockscreen_aod_hal.py): move the two fingerprint-style RROs back from product/overlay (scanned by OMS, enabled on boot) to my_product/overlay (not scanned on this ROM, so their resources never apply). Why: user report - since the fingerprint animation RROs were relocated",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "Gt2FpFrameworkOverlay missing from port tree",
+    "corrupt ZIP member"
+   ],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "revert_session_to_stock.py",
+   "size": 19798,
+   "syntax": "ok",
+   "doc": "Revert EVERY change made during the 2026-12-11 session back to the session-start state (the OP16-donor-based 17.0.1.201 port as it was before P1/P2/P3, panel alignment, slider-min8, SSC restore and the kernel 3.3 boot), using the per-step backups taken before each change:",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [
+    "corrupt ZIP member",
+    "boot.img not ZIP_STORED",
+    "boot ZIP CRC mismatch",
+    "boot ZIP hash mismatch"
+   ],
+   "reads": [
+    "images/boot.img"
+   ],
+   "writes": [],
+   "props": [
+    [
+     "ro.oplus.image.my_region.type",
+     "CN_all"
+    ]
+   ],
+   "paths_missing": [],
+   "flags": [
+    "tool: zip my_region/etc/extension/com.oplus.app-features.xml",
+    "tool: zstd -T0 --ultra -22 --long=27 -f -o",
+    "tool: zstd -t",
+    "tool: zstd -lv"
+   ],
+   "hardcoded": []
+  },
+  {
+   "name": "upgrade_my_product.py",
+   "size": 6523,
+   "syntax": "ok",
+   "doc": "",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {},
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  },
+  {
+   "name": "upgrade_round2.py",
+   "size": 6405,
+   "syntax": "ok",
+   "doc": "",
+   "local_imports": [
+    "port_odm_vendor"
+   ],
+   "consts": {
+    "BATTERY_EXT_XML": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<extend_features>\n    <app_feature name=\"com.oplus.battery.life.mode.notificate\" args=\"int:1\"/>\n    <app_feature name=\"com.oplus.battery.support.smart_refresh\" />\n    <app_feature name=\"os.charge.settings.batterysettings.batteryhealth\"/>\n    <app_feature name=\"os.charge.settings.longchargeprotection.ai\"/>\n    <app_feature name=\"os.charge.settings.smartchargeswitch.open\"/>\n</extend_features>\n"
+   },
+   "asserts": [],
+   "reads": [],
+   "writes": [],
+   "props": [],
+   "paths_missing": [],
+   "flags": [],
+   "hardcoded": []
+  }
+ ],
+ "prop_conflicts": {
+  "package": [
+   [
+    "add_circle_to_search.py",
+    "\"com.oplus.overlay.contextualsearch\""
+   ],
+   [
+    "add_fp_brightness_overlays.py",
+    "\""
+   ],
+   [
+    "add_fp_framework_overlay_product.py",
+    "\""
+   ],
+   [
+    "rebase_1701_my_product.py",
+    "\"com.oplus.overlay.contextualsearch\""
+   ]
+  ],
+  "ro.oplus.display.brightness.min_settings.rm": [
+   [
+    "apply_brightness_gms_fixes.py",
+    "1,2,"
+   ],
+   [
+    "fix_panel_brightness_stock_align.py",
+    "1,2,25,4.0,2.5#0"
+   ]
+  ],
+  "ro.build.version.security_patch": [
+   [
+    "apply_lockscreen_fixes.py",
+    "2026-10-01"
+   ],
+   [
+    "rebase_1701_stock_region.py",
+    "2026-11-01"
+   ]
+  ],
+  "persist.brightness.apollo.usehwc": [
+   [
+    "bake_fp_display_into_rom.py",
+    "0"
+   ],
+   [
+    "bake_fp_display_into_rom.py",
+    "1"
+   ],
+   [
+    "fix_ltpo_vrr.py",
+    "1"
+   ]
+  ],
+  "com.oplus.battery.one_key_power_save": [
+   [
+    "fix_all_modes_pack.py",
+    "true."
+   ],
+   [
+    "fix_powerbank_and_powersave.py",
+    "false."
+   ]
+  ],
+  "ro.oplus.image.my_region.type": [
+   [
+    "fix_p1_lockscreen_aod_region.py",
+    "CN_all"
+   ],
+   [
+    "fix_p1_lockscreen_aod_region.py",
+    "EUEX_all"
+   ],
+   [
+    "fix_region_and_chg_usb.py",
+    "CN_all"
+   ],
+   [
+    "revert_session_to_stock.py",
+    "CN_all"
+   ]
+  ],
+  "persist.oplus.display.surfaceflinger.screenshot.cwb": [
+   [
+    "fix_panel_brightness_stock_align.py",
+    "0"
+   ],
+   [
+    "fix_vrr_dark_snap.py",
+    "1"
+   ]
+  ],
+  "file": [
+   [
+    "fix_vdlkm_and_oplus_audit.py",
+    "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1-java.jar\"/>"
+   ],
+   [
+    "fix_vdlkm_and_oplus_audit.py",
+    "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1.0-java.jar\"/>"
+   ],
+   [
+    "rebase_1701_system_ext.py",
+    "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1-java.jar\"/>"
+   ],
+   [
+    "rebase_1701_system_ext.py",
+    "\"/system/system_ext/framework/vendor.oplus.hardware.cryptoeng-V1.0-java.jar\"/>"
+   ]
+  ]
+ },
+ "file_overlaps": {}
+}

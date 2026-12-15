@@ -1,0 +1,26 @@
+# Large OTA inputs, extracted trees, and built images (do not commit)
+00_inputs/
+10_donor/
+20_target/
+30_tree/
+40_out/images/
+logs/
+
+# Pre-patch backups, temp dirs, keystores, and binary blobs under 50_patches (keep README.md & bake_src/)
+50_patches/*
+!50_patches/README.md
+!50_patches/bake_src/
+50_patches/bake_src/**/*.class
+50_patches/bake_src/**/*.dex
+50_patches/bake_src/**/*.o
+*.keystore
+*.jks
+*.p12
+
+# Python & editor caches
+**/__pycache__/
+*.pyc
+*.pyo
+*.tmp
+*.bak
+.DS_Store
