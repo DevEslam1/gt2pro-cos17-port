@@ -10,7 +10,7 @@ Reproducible patch pipeline, audit documentation, native sources (`50_patches/ba
 
 | Path | Purpose |
 |------|---------|
-| `scripts/stage00_*.py` .. `stage117_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
+| `scripts/stage00_*.py` .. `stage119_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
 | `scripts/erofs_util.py` | Shared EROFS extract / inspect helper |
 | `50_patches/bake_src/` | Native C/Java sources (`dolby_bridge`, `dolby_service_bridge`, `dual_flash`, `ota_stub`, `gt2pro_runtime.sh`, `gt2pro_flashd`, `oplus_carrier_config.xml`) |
 | `docs/` | Root-cause audits (`DISPLAY_AUDIT.md`, `CHARGING_AUDIT.md`, `GAME_HAL_V2.md`, `FINGERPRINT_HBM_FIX.md`, `KERNEL.md`, `PORTING_PLAYBOOK.md`, etc.) |
@@ -32,11 +32,13 @@ See [docs/PORTING_PLAYBOOK.md](docs/PORTING_PLAYBOOK.md) for full details and tr
    - Fingerprint overlays & Apollo direct backlight (`stage95`, `stage97`)
    - ScreenLayout `0x22` clamp, native Dual Flash + Circle to Search (`stage98`, `stage99`)
    - Native Dolby bridge + service bridge + OTA Port card (`stage100`, `stage101`, `stage102`)
-4. **HAL V2, Thermal, Vibrator, DPI 480, Bypass Charging (`stage103` → `stage117`)**:
+4. **HAL V2, Thermal, Vibrator, DPI 480, Charging & UV (`stage103` → `stage119`)**:
    - `stage103_game_hal_v2.py` → `stage104_bootfix.py` → `stage106_vndk_shadow_bootfix.py` → `stage109_a17_inplace_soname.py` *(supersedes 105/107/108)*
-   - `stage110_gtmode_privapp.py`, `stage111_hyperchg_config.py`, `stage112_gt_thermal_and_zram_lz4.py`
+   - `stage110_gtmode_privapp.py`, `stage112_gt_thermal_and_zram_lz4.py`
+   - `stage111_hyperchg_config.py` (`charging_hyper_mode_config.txt` + `single_charging_hyper_mode_config.txt` with `SINGLE_HYPER_SUPPORT:=65` for 65W `isSupportSpeedCharge=1`, paired with `com.oplus.battery.speed_charge_mode` in `stage60_charging.py`)
    - `stage113_vibrator_8151_fix.py` + `stage116_vibrator_ohaptics_ringtone.py` (8116 waveforms + `IOplusVibrator` RichTap `.he` + motor call/alarm/notification vibration)
    - `stage114_extrasmall_dpi480.py` (`--package-id 0x80` static RRO + 5-step 480dp + framework density persistence)
-   - `stage115_bypass_charging_dtbo.py` (`oplus,plc_support` DTBO injection + AVB re-sign)
+   - `stage115_bypass_charging_dtbo.py` (`oplus,plc_support` + `qcom,smart_chg_soh_support` DTBO injection + AVB re-sign, enabling kernel Bypass Charging & `smartchg_soh_support=1` in Charger HAL V12)
    - `stage117_remove_tweaks_and_relax_watch.py` (removes `GT2ProTweaks`, relaxes `gt2pro_dpi_watch.sh` to `15s` screen-on / `60s` screen-off)
+   - `stage118_region_cn_cleanup.py`, `stage119_adreno730_uv.py` (EU `my_region` cleanup + Adreno 730 Step-1 GPU undervolt)
 5. **Verify & Package (`--check` + `stage90_package.py`)**: Run `--check` on all active stage scripts, repack EROFS images + assemble the recovery ZIP via `stage90_package.py`.

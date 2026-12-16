@@ -69,6 +69,24 @@ conclusion below is from static comparison of the three trees:
      the old port. Verify in Settings → Battery → Battery health that
      smart charging is off after first boot.
 
+## COS17 HAL V12 Follow-up Fixes (2026-12-17, Live-Verified on 65W SuperVOOC)
+
+Full audit of `vendor.oplus.hardware.charger-V12-service` + `oplus_chg.ko` + `OplusBattery` revealed three mismatches fixed across `stage60`, `stage111`, and `stage115`:
+
+1. **Hyper-Mode & `isSupportSpeedCharge` (`stage111_hyperchg_config.py`):**
+   - `charger-V12-service` (`get_config_path`) looks up `single_charging_hyper_mode_config.txt` under `/odm/firmware/fastchg/216AC/` and parses `SINGLE_HYPER_SUPPORT:=` (defaulting to `80` W when missing, which caused GT2 Pro's `65` W adapter to return `isSupportSpeedCharge=2`).
+   - Added `SINGLE_HYPER_SUPPORT:=65` and installed both `charging_hyper_mode_config.txt` and `single_charging_hyper_mode_config.txt` with `odm_file_contexts` / `odm_fs_config` entries.
+2. **Rapid Charging UI Toggle (`stage60_charging.py`):**
+   - Enabled `com.oplus.battery.speed_charge_mode` (`boolean:true`) in `my_product/etc/extension/feature_com.android.battery.xml` so Settings → Battery shows **Rapid charging** (`speed_charge_switch_pref`), removing screen-on `setSmartCoolDown` throttling (`cool_down` drops from `7–12` to `0`).
+3. **Battery Health SOH (`stage115_bypass_charging_dtbo.py`):**
+   - `oplus_chg.ko` checks `qcom,smart_chg_soh_support` in `/fragment@42/__overlay__`; without it `smartchg_soh_support` returned `0` and HAL V12 logged `oplus_chg_init_ui_soh smart chg soh not support` (`real_soh: 0`).
+   - Injected `qcom,smart_chg_soh_support` alongside `oplus,plc_support` into `v2/50_patches/dtbo.img` and re-signed AVB (`sha256` footer).
+
+### Live On-Device Verification (`RMX3301`, 65W SuperVOOC)
+* Kernel DT & sysfs: `qcom,smart_chg_soh_support is 1`, `smartchg_soh_support=1`, `battery_soh=60`, `common/plc` `status=2` (`system:system`).
+* Charger HAL V12: `SingleHyperPath not found` eliminated; `cpaPower=65000`, `getIsSingleHyperSupport=1, cpaPower=65`, `isSupportSpeedCharge=1`, `fastCharge=1`, `uiIconType=3`, `ui_soh_data.real_soh :64 1`.
+* `SystemUI` / `OplusBattery`: displays `SuperVOOC charging`, **Rapid charging** switch present (`speed_charge_state=3` removes `cool_down=7..12` throttling), and **Bypass charging** (`Threshold 20%`) active in Charging settings.
+
 ## Things checked and deliberately NOT changed
 
 * `odm/etc/charge.cfg` — byte-identical to GT2 stock (binary calibration),

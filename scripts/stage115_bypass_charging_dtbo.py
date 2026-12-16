@@ -37,7 +37,8 @@ sys.path.insert(0, str(WORK))
 import fix_powerbank_charging_speed as fx  # noqa: E402
 
 TARGET_NODE = "/fragment@42/__overlay__"
-TARGET_PROP = "oplus,plc_support"
+TARGET_PROPS = ("oplus,plc_support", "qcom,smart_chg_soh_support")
+TARGET_PROP = TARGET_PROPS[0]
 
 DT_TABLE_HEADER_FMT = ">8I"
 DT_ENTRY_FMT = ">4I"
@@ -269,10 +270,11 @@ def verify_plc_dtbo(img_path: Path) -> tuple[dict[str, int], dict[str, int], int
     fdt = raw[dt_off : dt_off + dt_sz]
     tree, _ = parse_full_fdt_tree(fdt)
     assert TARGET_NODE in tree, f"Missing {TARGET_NODE}"
-    assert TARGET_PROP in tree[TARGET_NODE], f"Missing {TARGET_PROP} in {TARGET_NODE}"
-    assert tree[TARGET_NODE][TARGET_PROP] == b"", (
-        f"{TARGET_PROP} must be empty boolean, got {tree[TARGET_NODE][TARGET_PROP]!r}"
-    )
+    for prop_name in TARGET_PROPS:
+        assert prop_name in tree[TARGET_NODE], f"Missing {prop_name} in {TARGET_NODE}"
+        assert tree[TARGET_NODE][prop_name] == b"", (
+            f"{prop_name} must be empty boolean, got {tree[TARGET_NODE][prop_name]!r}"
+        )
     return updated_vals, threshold_vals, total_size
 
 
@@ -290,7 +292,7 @@ def main() -> None:
         except Exception as exc:
             raise SystemExit(f"check failed: {exc}") from exc
         print(
-            f"  [OK] {TARGET_PROP} present (empty boolean) in {TARGET_NODE}; "
+            f"  [OK] {TARGET_PROPS} present (empty boolean) in {TARGET_NODE}; "
             f"dtbo total_size={total_size}; stage60={updated_vals}; "
             f"thresholds={threshold_vals}; AVB verified"
         )
@@ -303,7 +305,7 @@ def main() -> None:
     try:
         updated_vals, threshold_vals, total_size = verify_plc_dtbo(PATCHED_DTBO)
         print(
-            f"  dtbo: already patched with {TARGET_PROP} (total_size={total_size}, "
+            f"  dtbo: already patched with {TARGET_PROPS} (total_size={total_size}, "
             f"stage60={updated_vals}, AVB verified)"
         )
         print(" - no changes (already applied)")
@@ -323,9 +325,14 @@ def main() -> None:
     hdr, entries = parse_dtbo_table(raw)
     dt_sz, dt_off, _id, _rev, _extra = entries[0]
     old_payload = raw[: hdr[1]]
-    old_fdt = old_payload[dt_off : dt_off + dt_sz]
-    new_fdt = inject_empty_fdt_prop(old_fdt, TARGET_NODE, TARGET_PROP)
-    new_payload = rebuild_dtbo_payload(old_payload, 0, new_fdt)
+    cur_fdt = old_payload[dt_off : dt_off + dt_sz]
+    cur_tree, _ = parse_full_fdt_tree(cur_fdt)
+    injected: list[str] = []
+    for prop_name in TARGET_PROPS:
+        if prop_name not in cur_tree[TARGET_NODE]:
+            cur_fdt = inject_empty_fdt_prop(cur_fdt, TARGET_NODE, prop_name)
+            injected.append(prop_name)
+    new_payload = rebuild_dtbo_payload(old_payload, 0, cur_fdt)
 
     with tempfile.TemporaryDirectory(prefix="stage115_dtbo_") as td:
         staged = Path(td) / "dtbo.img"
@@ -356,7 +363,7 @@ def main() -> None:
     os.chmod(PATCHED_DTBO, 0o644)
     sha = hashlib.sha256(PATCHED_DTBO.read_bytes()).hexdigest()
     print(
-        f" - injected {TARGET_PROP} into {TARGET_NODE} -> {PATCHED_DTBO.relative_to(ROM)} "
+        f" - injected {injected} into {TARGET_NODE} -> {PATCHED_DTBO.relative_to(ROM)} "
         f"(total_size {hdr[1]} -> {total_size}, sha256 {sha[:12]})"
     )
     print(f" - stage60 warm-zone values preserved: {updated_vals}")

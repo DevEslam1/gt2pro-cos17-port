@@ -113,6 +113,7 @@ BATTERY_XML_TEXT = (
     '    <app_feature name="com.oplus.battery.life.mode.notificate" args="int:1"/>\n'
     '    <app_feature name="os.charge.settings.batterysettings.batteryhealth"/>\n'
     '    <app_feature name="com.oplus.battery.support.smart_refresh" />\n'
+    '    <app_feature name="com.oplus.battery.speed_charge_mode" args="boolean:true"/>\n'
     "</extend_features>\n"
 )
 FORBIDDEN_FEATURES = (
@@ -180,6 +181,7 @@ def patch_battery_xml(path: Path, changes: list[str], check: bool) -> None:
         "com.oplus.battery.life.mode.notificate",
         "os.charge.settings.batterysettings.batteryhealth",
         "com.oplus.battery.support.smart_refresh",
+        "com.oplus.battery.speed_charge_mode",
     }, names
     for bad in FORBIDDEN_FEATURES:
         assert bad not in names
@@ -277,8 +279,9 @@ def main() -> None:
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["stages"]["60_charging"] = (
             "done (thermal cliffs smoothed ~500mA steps; smart/AI charge "
-            "default OFF; dtbo warm-limit patch restored+AVB verified; "
-            "v2/scripts/stage60_charging.py, v2/docs/CHARGING_AUDIT.md)")
+            "default OFF; speed_charge_mode enabled; dtbo warm-limit patch "
+            "restored+AVB verified; v2/scripts/stage60_charging.py, "
+            "v2/docs/CHARGING_AUDIT.md)")
         state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n",
                               encoding="utf-8")
 

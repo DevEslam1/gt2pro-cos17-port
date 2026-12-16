@@ -24,13 +24,26 @@ from pathlib import Path
 ROM = Path("/run/media/eslam/linux/rom")
 TREE_DEFAULT = ROM / "v2/30_tree"
 
-HYPER_REL = "odm/firmware/fastchg/216AC/charging_hyper_mode_config.txt"
-CTX_KEY = r"/firmware/fastchg/216AC/charging_hyper_mode_config\.txt"
+HYPER_FILES = (
+    (
+        "odm/firmware/fastchg/216AC/charging_hyper_mode_config.txt",
+        r"/firmware/fastchg/216AC/charging_hyper_mode_config\.txt",
+        "/firmware/fastchg/216AC/charging_hyper_mode_config.txt",
+    ),
+    (
+        "odm/firmware/fastchg/216AC/single_charging_hyper_mode_config.txt",
+        r"/firmware/fastchg/216AC/single_charging_hyper_mode_config\.txt",
+        "/firmware/fastchg/216AC/single_charging_hyper_mode_config.txt",
+    ),
+)
+HYPER_REL = HYPER_FILES[0][0]
+CTX_KEY = HYPER_FILES[0][1]
 CTX_LINE = rf"{CTX_KEY} u:object_r:vendor_configs_file:s0"
-FS_KEY = "/firmware/fastchg/216AC/charging_hyper_mode_config.txt"
+FS_KEY = HYPER_FILES[0][2]
 FS_LINE = f"{FS_KEY} 0 0 0644"
 
 HYPER_TEXT = """PROJECT:=216AC
+SINGLE_HYPER_SUPPORT:=65
 CHARGE_TYPE_SET:=VOOC,SVOOC,PPS,PD,QC,DCP,SDP,CDP
 CHARGE_SCENARIO_SET:=SCREENOFF
 SCREENOFF_START
@@ -115,61 +128,65 @@ def main() -> None:
     args = ap.parse_args()
 
     tree = args.tree.resolve()
-    target = tree / HYPER_REL
     fc_path = tree / "config/odm_file_contexts"
     fs_path = tree / "config/odm_fs_config"
 
     print("== stage111_hyperchg_config ==")
     if args.check:
-        if not target.is_file() or target.read_text(encoding="utf-8") != HYPER_TEXT:
-            raise SystemExit(f"check failed: {target} missing or mismatched")
-        upsert_config(fc_path, "", CTX_KEY, CTX_LINE, check=True)
-        upsert_config(fs_path, "", FS_KEY, FS_LINE, check=True)
+        for rel, ctx_key, fs_key in HYPER_FILES:
+            target = tree / rel
+            if not target.is_file() or target.read_text(encoding="utf-8") != HYPER_TEXT:
+                raise SystemExit(f"check failed: {target} missing or mismatched")
+            upsert_config(fc_path, "", ctx_key, rf"{ctx_key} u:object_r:vendor_configs_file:s0", check=True)
+            upsert_config(fs_path, "", fs_key, f"{fs_key} 0 0 0644", check=True)
         print("check mode: all assertions passed")
         return
 
-    target.parent.mkdir(parents=True, exist_ok=True)
     changed = False
-    if not target.is_file() or target.read_text(encoding="utf-8") != HYPER_TEXT:
-        target.write_text(HYPER_TEXT, encoding="utf-8")
-        os.chmod(target, 0o644)
-        print(f"  [file] wrote {target.relative_to(ROM)}")
-        changed = True
-    else:
-        os.chmod(target, 0o644)
-        print(f"  [ok  ] {target.relative_to(ROM)} unchanged")
+    for rel, ctx_key, fs_key in HYPER_FILES:
+        target = tree / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.is_file() or target.read_text(encoding="utf-8") != HYPER_TEXT:
+            target.write_text(HYPER_TEXT, encoding="utf-8")
+            os.chmod(target, 0o644)
+            print(f"  [file] wrote {target.relative_to(ROM)}")
+            changed = True
+        else:
+            os.chmod(target, 0o644)
+            print(f"  [ok  ] {target.relative_to(ROM)} unchanged")
 
-    if upsert_config(
-        fc_path,
-        r"/firmware/fastchg/216AC/charging_thermal_config_default\.txt",
-        CTX_KEY,
-        CTX_LINE,
-        check=False,
-    ):
-        print(f"  [cfg ] updated {fc_path.name}")
-        changed = True
-    else:
-        print(f"  [ok  ] {fc_path.name} already has entry")
+        if upsert_config(
+            fc_path,
+            r"/firmware/fastchg/216AC/charging_thermal_config_default\.txt",
+            ctx_key,
+            rf"{ctx_key} u:object_r:vendor_configs_file:s0",
+            check=False,
+        ):
+            print(f"  [cfg ] updated {fc_path.name} ({ctx_key})")
+            changed = True
+        else:
+            print(f"  [ok  ] {fc_path.name} already has {ctx_key}")
 
-    if upsert_config(
-        fs_path,
-        "/firmware/fastchg/216AC/charging_thermal_config_default.txt",
-        FS_KEY,
-        FS_LINE,
-        check=False,
-    ):
-        print(f"  [cfg ] updated {fs_path.name}")
-        changed = True
-    else:
-        print(f"  [ok  ] {fs_path.name} already has entry")
+        if upsert_config(
+            fs_path,
+            "/firmware/fastchg/216AC/charging_thermal_config_default.txt",
+            fs_key,
+            f"{fs_key} 0 0 0644",
+            check=False,
+        ):
+            print(f"  [cfg ] updated {fs_path.name} ({fs_key})")
+            changed = True
+        else:
+            print(f"  [ok  ] {fs_path.name} already has {fs_key}")
 
     if tree == TREE_DEFAULT.resolve():
         state_path = ROM / "v2/STATE.json"
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["stages"]["111_hyperchg_config"] = (
-            "done (added odm/firmware/fastchg/216AC/charging_hyper_mode_config.txt "
-            "with safe 216AC limits + odm file_contexts/fs_config entries; "
-            "stops charger-V12 missing-file errors; v2/scripts/stage111_hyperchg_config.py)"
+            "done (added odm/firmware/fastchg/216AC/{charging_hyper_mode_config.txt,"
+            "single_charging_hyper_mode_config.txt} with SINGLE_HYPER_SUPPORT:=65 + "
+            "safe 216AC limits + odm file_contexts/fs_config entries; "
+            "fixes isSupportSpeedCharge=1 for 65W; v2/scripts/stage111_hyperchg_config.py)"
         )
         state_path.write_text(
             json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

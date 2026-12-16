@@ -2,7 +2,7 @@
 
 **Donor:** OnePlus 16 (`PYB110_17.0.1.201`, Android 17, SDK 37, CN01)  
 **Target Stock:** Realme GT2 Pro (`RMX3301_11.H.19`, Android 15, SDK 35, EEA)  
-**Kernel:** WildCustom v3.3 (`5.10.236`, KMI-compatible with stock `vendor_boot` + `vendor_dlkm`)  
+**Kernel:** WildCustom v3.4 (`5.10.236`, HZ250, Full LTO, KMI-compatible with stock `vendor_boot` + `vendor_dlkm`)  
 **Goal:** Full native port with **zero LSPosed / KernelSU modules required**.
 
 ---
@@ -12,7 +12,7 @@
 - `v2/00_inputs/` & `v2/10_donor/` & `v2/20_target/`: Source donor & stock images (`stage00_inputs.py`).
 - `v2/30_tree/`: Unpacked writable partition trees (`my_product`, `my_stock`, `my_region`, `my_manifest`, `my_carrier`, `odm`, `product`, `system_ext`, `vendor`).
 - `v2/50_patches/`: Patch artifacts, backups (`*.pre*`, `*.orig`), native source (`bake_src/`), patched `system.img`, `dtbo.img`, `vendor_dlkm.img`.
-- `v2/scripts/`: Reproducible, idempotent Python stage scripts (`stage00` -> `stage101`), most supporting `--check`.
+- `v2/scripts/`: Reproducible, idempotent Python stage scripts (`stage00` -> `stage119`), most supporting `--check`.
 - `v2/40_out/images/`: Final EROFS (`-d2 -zlz4hc,12`) + physical images for `fastbootd` / recovery zip (`stage90_package.py`).
 
 ---
@@ -91,7 +91,11 @@ This was caused by **four** independent bugs interacting across `SystemUI`, `ser
 - **5GHz Hotspot (`stage91_softap_patch.py`):** Patched `oplus-wifi-service.jar` (`isSoftapInOnly2GRegion -> false`, `pickSoftapBand "2G" -> "5Gband1"`).
 - **WCNSS / Tweaks Bake (`stage88_bake_tweaks.py`):** Baked 5G/BT-coex keys into `vendor` `qca6490` Wi-Fi INIs, carrier config, and `gt2pro_runtime` init service.
 - **Camera (`stage70_camera.py`):** Restored stock GT2 `OplusCamera 5.020.849`, libs/configs, and removed donor camera APEXes.
-- **Charging & Sensors (`stage60_charging.py`, `stage65_extras.py`):** Smoothed thermal charging steps (~500mA), AI/smart charging default OFF, `dtbo.img` warm-limit patch, and stock GT2 `sensors.ssc.so` (32-bit) + `oplus_sensor_ssr`.
+- **Charging, Hyper-Mode, SOH & Bypass (`stage60_charging.py`, `stage111_hyperchg_config.py`, `stage115_bypass_charging_dtbo.py`):**
+  - `stage60_charging.py`: Smoothed thermal charging steps (~500mA), AI/smart charging default OFF, `com.oplus.battery.speed_charge_mode=true` (Rapid charging toggle), and `dtbo.img` warm-limit patch (`1200/1100/500/1500 mA`).
+  - `stage111_hyperchg_config.py`: Added `odm/firmware/fastchg/216AC/charging_hyper_mode_config.txt` and `single_charging_hyper_mode_config.txt` (with `SINGLE_HYPER_SUPPORT:=65` to match GT2 Pro's 65W charger instead of HAL V12's `80W` fallback), fixing `SingleHyperPath not found` and enabling `isSupportSpeedCharge=1` (`getIsSingleHyperSupport=1, cpaPower=65`).
+  - `stage115_bypass_charging_dtbo.py`: Injected empty boolean properties `oplus,plc_support` (Bypass Charging / `/sys/class/oplus_chg/common/plc`) and `qcom,smart_chg_soh_support` (Battery Health SOH / `smartchg_soh_support=1` -> Charger HAL V12 `ui_soh_data.real_soh`) into `/fragment@42/__overlay__` of `v2/50_patches/dtbo.img` with AVB `sha256` footer re-signing.
+- **Sensors (`stage65_extras.py`):** Restored stock GT2 `sensors.ssc.so` (32-bit) + `oplus_sensor_ssr`.
 - **Audio & Performance (`stage80_audio_conn.py`, `stage85_perf.py`, `stage86_vendor.py`):** Restored GT2 `mixer_paths`, vibrator effect lib, thermal levels, codecs, `public.libraries`, and fixed zram selector recursion -> `lz4`.
 - **Region & Fingerprint/Face (`stage40_fingerprint.py`, `stage50_region.py`):** `EUEX_all` region setup + GT2 `216AC` face/live_wallpaper features.
 
