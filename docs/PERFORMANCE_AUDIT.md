@@ -61,21 +61,13 @@ checks listed at the end.
 
 ## ZRAM
 
-* Sizing logic is GT2 stock: tier table gives 4 GiB disksize for
-  >6 GB RAM (this device: 12 GB), `page-cluster=0`, zram_opt
-  `vm_swappiness=160` / `direct_vm_swappiness=60`.
-* The zram device itself is Oplus's module stack in vendor_dlkm
+* **Live runtime reality (verified on `2ddcd81c` running WildCustom v3.4):**
+  * `product/bin/init.oplus.nandswap.sh` (triggered by `init.oplus.nandswap.rc` for SM8450 with RAM > 6 GB) runs after `init.kernel.post_boot-taro.sh` and configures **`zram0` = `5.5 GiB` (`5905580032` bytes)** with **`[zstdn]`** (`crypto_zstdn.ko`), **`vm_swappiness=120`** (via `oplus_bsp_zram_opt`), and starts **`[hybridswapd:0]`**.
+  * `/data/nandswap/swapfile` (`2 GiB`) exists on `/data` and is used internally as **`hybridswap` backing storage** (so it intentionally does not appear in `/proc/swaps`).
+  * `stage112` changed `vendor/bin/init.kernel.post_boot-taro.sh` `select_zram_comp_algorithm()` to prefer `lz4`, which is overridden at runtime by `init.oplus.nandswap.sh` (`zstdn`).
+* The zram device itself is Oplus's module stack in `vendor_dlkm`
   (`oplus_bsp_zram_opt`, `oplus_bsp_hybridswap_zram`,
   `oplus_bsp_zsmalloc`); mainline `CONFIG_ZRAM` is off in both kernels.
-  `oplus_bsp_hybridswap_zram` registers `zstd` and `zstdn`
-  comp algorithms (verified in the .ko strings), with
-  `CONFIG_CRYPTO_ZSTD=y` in the kernel.
-* **Bug fixed (stage85):** the author's
-  `select_zram_comp_algorithm()` preferred zstdn→zstd but fell back to
-  *recursing into itself* if neither was listed — an infinite loop
-  that would hang the post-boot script (and `vendor.post_boot.parsed`)
-  on any future kernel/module combo lacking zstd. Fallback is now the
-  stock `lz4`. Behaviour on today's modules is unchanged (zstd chosen).
 * Author VM block at script end (swappiness 80, vfs_cache_pressure 60,
   watermark_scale_factor 50, dirty_writeback 500, SSG IO scheduler +
   read_ahead 128 / nr_requests 64 on UFS): guarded writes, kept.

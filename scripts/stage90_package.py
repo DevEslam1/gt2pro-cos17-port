@@ -37,6 +37,7 @@ GT2_CFG = ROM / "work/unpacked/gt2/config"
 DONOR_IMGS = ROM / "v2/10_donor/images"
 TARGET_IMGS = ROM / "v2/20_target/images"
 PATCHED_DTBO = ROM / "v2/50_patches/dtbo.img"  # stage60 warm-limit patch, if present
+PATCHED_VB = ROM / "v2/50_patches/vendor_boot.img"  # stage119 Adreno 730 UV, if present
 PATCHED_VDLKM = ROM / "v2/50_patches/vendor_dlkm.img"  # stage20 modules.load dedupe
 PATCHED_SYSTEM = ROM / "v2/50_patches/system.img"  # stage31 color-mode dex patch
 BACKUP_VB = ROM / "kernels/wild-510/device_backup/vendor_boot_a.img"  # stage20
@@ -179,9 +180,11 @@ def check_budget() -> None:
 
 _dtbo_src = PATCHED_DTBO if PATCHED_DTBO.is_file() else TARGET_IMGS / "dtbo.img"
 _dtbo_label = "GT2 stock + charging warm patch (stage60)" if PATCHED_DTBO.is_file() else "GT2 stock"
+_vb_src = PATCHED_VB if PATCHED_VB.is_file() else TARGET_IMGS / "vendor_boot.img"
+_vb_label = "GT2 stock + Adreno 730 Step-1 UV (stage119)" if PATCHED_VB.is_file() else "GT2 stock (CRC-verified set, stage20)"
 PHYSICAL = {
     "boot": (WILD_BOOT, "WildCustom v3.4 HZ250"),
-    "vendor_boot": (TARGET_IMGS / "vendor_boot.img", "GT2 stock (CRC-verified set, stage20)"),
+    "vendor_boot": (_vb_src, _vb_label),
     "dtbo": (_dtbo_src, _dtbo_label),
     "recovery": (OFOX_RECOVERY, "OrangeFox R12.1 A17"),
     "vbmeta": (TARGET_IMGS / "vbmeta.img", "GT2 stock"),
