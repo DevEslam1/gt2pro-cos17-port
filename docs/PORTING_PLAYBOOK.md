@@ -20,7 +20,7 @@ Outside this git repository (in the parent workspace `/run/media/eslam/linux/rom
 |---|---|---|
 | `00` | `stage00_inputs.py` | Record SHA-256 of donor OTA, GT2 stock images, kernel, recovery (`00_inputs/SHA256SUMS`, `docs/INPUTS.md`). |
 | `10` | `stage10_base.py` | Populate `v2/30_tree/` for the 9 repacked EROFS partitions and stage unmodified donor images. |
-| `20` | `stage20_boot.py` | Pin `vendor_boot` + dedupe `vendor_dlkm` `modules.load` (`376 → 373`) to match WildCustom `5.10.236 v3.3 HZ250` KMI CRCs (`45,848` symbols, 0 mismatch). |
+| `20` | `stage20_boot.py` | Pin `vendor_boot` + dedupe `vendor_dlkm` `modules.load` (`376 → 373`) to match WildCustom `5.10.236 v3.4 HZ250` KMI CRCs (`45,848` symbols, 0 mismatch). |
 
 ### Phase B — Display, Region, Charging, Sensors, Camera, Audio/Perf (`30` → `86`)
 | Stage | Script | Root Cause & Fix |

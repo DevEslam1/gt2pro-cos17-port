@@ -1,5 +1,8 @@
 # v2 PERFORMANCE AUDIT — CPU / GPU / RAM / Vulkan / ZRAM
 
+> **Historical snapshot (v3.3 era).** Current shipped kernel is WildCustom
+> **v3.4** (Full LTO, `MODULE_FORCE_LOAD` off); see `v2/docs/KERNEL.md`.
+
 Static comparison GT2 stock (H.19) vs port tree, plus WildCustom kernel
 config (`out/.config`, v3.3-HZ250 build). No device attached; on-device
 checks listed at the end.

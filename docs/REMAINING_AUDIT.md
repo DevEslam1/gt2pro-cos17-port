@@ -1,5 +1,10 @@
 # v2 REMAINING-SUBSYSTEMS AUDIT — boot/kernel, fingerprint/face, audio/conn, telephony, haptics, perf
 
+> **Historical snapshot (v3.3 era, 2026-12-11).** The shipped kernel is now
+> **WildCustom v3.4** (`boot_wild_custom_v3.4_hz250.img`, SHA-256
+> `2441dfab2104ec31…`); see `v2/docs/KERNEL.md` and `v2/STATE.json` for the
+> current state. Statements below about the v3.3 boot image are kept as-is.
+
 Everything static (extract + hash compare) unless noted. No device was
 attached during this audit; on-device items are listed at the end.
 

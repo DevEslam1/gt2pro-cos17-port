@@ -14,6 +14,7 @@ Outputs
 
 Usage
     python3 v2/scripts/stage90_package.py [--skip-repack] [--skip-zip] [--parts a,b]
+    python3 v2/scripts/stage90_package.py --check
 """
 from __future__ import annotations
 
@@ -225,12 +226,94 @@ def assemble_zip() -> Path:
     return ZIP
 
 
+def check() -> None:
+    """Verify SHA256SUMS, 40_out/images/boot.img and the ZIP's boot.img.zst."""
+    if not WILD_BOOT.is_file():
+        raise SystemExit(f"check failed: missing kernel boot image: {WILD_BOOT}")
+    expected_boot = sha256(WILD_BOOT)
+
+    sums_path = OUT / "SHA256SUMS"
+    if not sums_path.is_file():
+        raise SystemExit(f"check failed: missing {sums_path}")
+    entries = []
+    for raw in sums_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2:
+            raise SystemExit(f"check failed: malformed SHA256SUMS line: {raw!r}")
+        digest, rel = parts[0], parts[1].strip()
+        path = ROM / rel
+        if not path.is_file():
+            raise SystemExit(f"check failed: SHA256SUMS entry missing: {rel}")
+        actual = sha256(path)
+        if actual != digest:
+            raise SystemExit(
+                f"check failed: SHA256SUMS mismatch for {rel}: "
+                f"recorded={digest} actual={actual}")
+        entries.append(rel)
+
+    out_boot = OUT_IMGS / "boot.img"
+    if not out_boot.is_file():
+        raise SystemExit(f"check failed: missing {out_boot}")
+    if sha256(out_boot) != expected_boot:
+        raise SystemExit(
+            f"check failed: 40_out boot.img {sha256(out_boot)} != "
+            f"{WILD_BOOT.name} {expected_boot}")
+    boot_rel = str(out_boot.relative_to(ROM))
+    if boot_rel not in entries:
+        raise SystemExit(f"check failed: {boot_rel} missing from SHA256SUMS")
+    if not ZIP.is_file():
+        raise SystemExit(f"check failed: missing ZIP: {ZIP}")
+    zip_rel = str(ZIP.relative_to(ROM))
+    if zip_rel not in entries:
+        raise SystemExit(f"check failed: {zip_rel} missing from SHA256SUMS")
+
+    with zipfile.ZipFile(ZIP) as zf:
+        bad = zf.testzip()
+        if bad:
+            raise SystemExit(f"check failed: ZIP corrupt at {bad}")
+        names = zf.namelist()
+        zst_name = "images/boot.img.zst"
+        with tempfile.TemporaryDirectory(prefix="stage90_check_") as td_s:
+            td = Path(td_s)
+            if zst_name in names:
+                zst_path = td / "boot.img.zst"
+                with zf.open(zst_name) as src, zst_path.open("wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                img_path = td / "boot.img"
+                run([shutil.which("zstd") or "zstd", "-d", "-q", "-f",
+                     str(zst_path), "-o", str(img_path)])
+            elif "images/boot.img" in names:
+                img_path = td / "boot.img"
+                with zf.open("images/boot.img") as src, img_path.open("wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+            else:
+                raise SystemExit("check failed: images/boot.img(.zst) missing from ZIP")
+            zip_boot_sha = sha256(img_path)
+            if zip_boot_sha != expected_boot:
+                raise SystemExit(
+                    f"check failed: ZIP boot image {zip_boot_sha} != "
+                    f"{WILD_BOOT.name} {expected_boot}")
+
+    print(f"check OK: {len(entries)} SHA256SUMS entries verified; "
+          f"boot.img == {WILD_BOOT.name} == images/boot.img.zst "
+          f"({expected_boot[:16]}...); ZIP testzip OK ({len(names)} entries)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true")
     ap.add_argument("--skip-repack", action="store_true")
     ap.add_argument("--skip-zip", action="store_true")
     ap.add_argument("--parts", default="", help="comma separated repack subset")
     args = ap.parse_args()
+
+    if args.check:
+        print("== stage90_package --check ==")
+        check()
+        return
 
     OUT_IMGS.mkdir(parents=True, exist_ok=True)
     wanted = [p for p in args.parts.split(",") if p] or list(REPACK)

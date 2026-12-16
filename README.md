@@ -1,6 +1,6 @@
 # ColorOS 17 Port — OnePlus 16 (PYB110) → Realme GT2 Pro (RMX3301 / 216AC / ferrarri)
 
-Reproducible patch pipeline, audit documentation, native sources (`50_patches/bake_src/`), and verification checks for porting **OnePlus 16 ColorOS 17** OTAs onto **Realme GT2 Pro (`RMX3301` / SM8450)** with WildCustom kernel `5.10.236` (`v3.3 HZ250`).
+Reproducible patch pipeline, audit documentation, native sources (`50_patches/bake_src/`), and verification checks for porting **OnePlus 16 ColorOS 17** OTAs onto **Realme GT2 Pro (`RMX3301` / SM8450)** with WildCustom kernel `5.10.236` (`v3.4 HZ250`, Full LTO).
 
 > **Note:** Raw OTA archives, extracted trees (`10_donor/`, `20_target/`, `30_tree/`), and repacked `.img` / `.zip` outputs are excluded by `.gitignore`.
 

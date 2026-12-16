@@ -13,7 +13,7 @@ flashable zip produced by `v2/scripts/stage90_package.py`.
 | 30 | `stage30_display.py` | GT2 panel calibration, brightness table (`min="4"`), LTM config, Apollo/CWB props, VRR + refresh-rate cap at 120 Hz, EyeProtect, color-mode flags, resolution default — see `DISPLAY_AUDIT.md` |
 | 50 | `stage50_region.py` | `EUEX_all` identity + EU LockAssistant endpoints — see `REGION.md` |
 | 60 | `stage60_charging.py` | smoothed thermal cliffs (VOOC/SVOOC/PD/QC), smart/AI charge default OFF, dtbo warm patch — see `CHARGING_AUDIT.md` |
-| 20 | `stage20_boot.py` | vendor_dlkm dedupe + vendor_boot pin (WildCustom 3.3 KMI) — see `REMAINING_AUDIT.md` |
+| 20 | `stage20_boot.py` | vendor_dlkm dedupe + vendor_boot pin (WildCustom 3.4 KMI, full CRC closure) — see `KERNEL.md` |
 | 40 | `stage40_fingerprint.py` | face/live-wallpaper features restored |
 | 65 | `stage65_extras.py` | Plus-Key prop/features removed (hidden in Settings), sensor stack aligned to GT2 stock — see `SENSORS_AUDIT.md` |
 | 80 | `stage80_audio_conn.py` | mixer/vibrator stock restore + Type-C qssi fix — see `REMAINING_AUDIT.md` |
@@ -36,7 +36,7 @@ Stock images passed through:
 | `my_bigball`, `my_engineering`, `my_heytap` | donor OTA (`v2/10_donor/images`) |
 | `vendor_dlkm` | GT2 stock OTA modules, `modules.load` deduped (`v2/50_patches/vendor_dlkm.img`, stage20) |
 | `odm_dlkm` | GT2 stock OTA (`v2/20_target/images`) |
-| `boot` | `kernels/wild-510/out/boot_wild_custom_v3.3_hz250.img` (WildCustom 5.10.236, SukiSU+SuSFS) |
+| `boot` | `kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img` (WildCustom 5.10.236 v3.4 Full LTO, SukiSU+SuSFS, `MODULE_FORCE_LOAD` off) |
 | `vendor_boot` | GT2 stock OTA (CRC-closed set with stock vendor_dlkm, stage20) |
 | `vbmeta`, `vbmeta_system`, `vbmeta_vendor` | GT2 stock OTA |
 | `dtbo` | GT2 stock OTA + charging warm-limit patch (`v2/50_patches/dtbo.img`, stage60) |
