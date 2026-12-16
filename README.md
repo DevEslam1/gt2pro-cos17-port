@@ -13,7 +13,7 @@ Reproducible patch pipeline, audit documentation, native sources (`50_patches/ba
 | `scripts/stage00_*.py` .. `stage117_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
 | `scripts/erofs_util.py` | Shared EROFS extract / inspect helper |
 | `50_patches/bake_src/` | Native C/Java sources (`dolby_bridge`, `dolby_service_bridge`, `dual_flash`, `ota_stub`, `gt2pro_runtime.sh`, `gt2pro_flashd`, `oplus_carrier_config.xml`) |
-| `docs/` | Root-cause audits (`DISPLAY_AUDIT.md`, `CHARGING_AUDIT.md`, `GAME_HAL_V2.md`, `FINGERPRINT_HBM_FIX.md`, `PORTING_PLAYBOOK.md`, etc.) |
+| `docs/` | Root-cause audits (`DISPLAY_AUDIT.md`, `CHARGING_AUDIT.md`, `GAME_HAL_V2.md`, `FINGERPRINT_HBM_FIX.md`, `KERNEL.md`, `PORTING_PLAYBOOK.md`, etc.) |
 | `STATE.json` | Canonical record of design decisions, active stages, and verified outputs |
 | `40_out/flash_fastbootd.sh` | Fastbootd helper for flashing partition images |
 | `40_out/SHA256SUMS` | Reference checksums for built images and final ZIP |
