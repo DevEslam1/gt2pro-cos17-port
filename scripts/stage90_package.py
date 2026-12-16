@@ -48,7 +48,7 @@ MKFS = ROM / "tools/bin/mkfs.erofs"
 FSCK = ROM / "tools/bin/fsck.erofs"
 DUMP = ROM / "tools/bin/dump.erofs"
 
-WILD_BOOT = ROM / "kernels/wild-510/out/boot_wild_custom_v3.3_hz250.img"
+WILD_BOOT = ROM / "kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img"
 OFOX_RECOVERY = ROM / "OrangeFox-R12.1_A17_ColorOS-ferrarri.img"
 
 SUPER_SIZE = 11274289152
@@ -179,7 +179,7 @@ def check_budget() -> None:
 _dtbo_src = PATCHED_DTBO if PATCHED_DTBO.is_file() else TARGET_IMGS / "dtbo.img"
 _dtbo_label = "GT2 stock + charging warm patch (stage60)" if PATCHED_DTBO.is_file() else "GT2 stock"
 PHYSICAL = {
-    "boot": (WILD_BOOT, "WildCustom v3.3 HZ250"),
+    "boot": (WILD_BOOT, "WildCustom v3.4 HZ250"),
     "vendor_boot": (TARGET_IMGS / "vendor_boot.img", "GT2 stock (CRC-verified set, stage20)"),
     "dtbo": (_dtbo_src, _dtbo_label),
     "recovery": (OFOX_RECOVERY, "OrangeFox R12.1 A17"),

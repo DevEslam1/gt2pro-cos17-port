@@ -24,7 +24,7 @@ TARGET_ZIP = ROM / "realme gt2pro ota stock.zip"
 DONOR_IMGS = ROM / "work/op16_imgs"
 TARGET_IMGS = ROM / "v2/20_target/images"
 GT2_STOCK = ROM / "work/gt2_stock"
-WILD_BOOT = ROM / "kernels/wild-510/out/boot_wild_custom_v3.3_hz250.img"
+WILD_BOOT = ROM / "kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img"
 OFOX = ROM / "OrangeFox-R12.1_A17_ColorOS-ferrarri.img"
 
 OUT_DIR = ROM / "v2/00_inputs"
