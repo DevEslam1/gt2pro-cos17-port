@@ -52,15 +52,31 @@ BT = ROM / "tools/android-build/build-tools/35.0.1/android-15"
 APKSIGNER = BT / "apksigner"
 
 INI_TARGETS = [
+    TREE / "odm/vendor/etc/wifi/WCNSS_qcom_cfg.ini",
     TREE / "vendor/etc/wifi/qca6490/WCNSS_qcom_cfg.ini",
     TREE / "vendor/firmware/wlan/qca_cld/qca6490/WCNSS_qcom_cfg.ini",
 ]
-INI_DROP_PREFIXES = (
-    "#OplusVersion=", "gChannelBondingMode24GHz=", "gindoor_channel_support=",
-    "g_mark_sap_indoor_as_disable=", "sta_sap_scc_on_indoor_chan=",
-    "gSapPreferredChanLocation=", "gSapAllowAllChannel=",
-    "etsi13_srd_chan_in_master_mode=", "END",
-)
+INI_VERSION_HDR = "#OplusVersion=2099123103"
+INI_DROP_KEYS = {
+    "gChannelBondingMode24GHz",
+    "gindoor_channel_support",
+    "g_mark_sap_indoor_as_disable",
+    "sta_sap_scc_on_indoor_chan",
+    "gSapPreferredChanLocation",
+    "gSapAllowAllChannel",
+    "etsi13_srd_chan_in_master_mode",
+    "gRuntimePM",
+    "gRuntimePMDelay",
+    "gEnableModulatedDTIM",
+    "gMaxLIModulatedDTIM",
+    "enable_mod_dtim_on_system_suspend",
+    "bcast_twt",
+    "enable_twt",
+    "gNeighborLookupThreshold",
+    "gper_roam_enabled",
+    "gper_roam_low_rate_th",
+    "gEnableNUDTracking",
+}
 INI_APPEND = [
     "gChannelBondingMode24GHz=0",
     "gindoor_channel_support=1",
@@ -69,6 +85,17 @@ INI_APPEND = [
     "gSapPreferredChanLocation=0",
     "gSapAllowAllChannel=1",
     "etsi13_srd_chan_in_master_mode=7",
+    "gRuntimePM=2",
+    "gRuntimePMDelay=5000",
+    "gEnableModulatedDTIM=1",
+    "gMaxLIModulatedDTIM=1",
+    "enable_mod_dtim_on_system_suspend=0",
+    "bcast_twt=0",
+    "enable_twt=0",
+    "gNeighborLookupThreshold=82",
+    "gper_roam_enabled=0",
+    "gper_roam_low_rate_th=50",
+    "gEnableNUDTracking=0",
     "END",
 ]
 
@@ -107,14 +134,22 @@ PROP_TARGETS = {
 PROP_SKIP = {"ro.product.authentication"}  # ROM cert value kept on purpose
 
 
+def _drop_ini_line(ln: str) -> bool:
+    s = ln.strip()
+    if s.startswith("#OplusVersion=") or s == "END":
+        return True
+    if "=" in s and not s.startswith("#"):
+        return s.split("=", 1)[0].strip() in INI_DROP_KEYS
+    return False
+
+
 def patch_ini(path: Path) -> str:
     if not path.is_file():
         return "missing (skipped)"
     raw = path.read_bytes().decode("utf-8", "replace")
     lines = [ln.rstrip("\r") for ln in raw.splitlines()]
-    kept = [ln for ln in lines
-            if not any(ln.startswith(p) for p in INI_DROP_PREFIXES)]
-    out = "#OplusVersion=2099123102\n" + "\n".join(kept + INI_APPEND) + "\n"
+    kept = [ln for ln in lines if not _drop_ini_line(ln)]
+    out = f"{INI_VERSION_HDR}\n" + "\n".join(kept + INI_APPEND) + "\n"
     if out == raw.replace("\r\n", "\n") or out == raw:
         return "already patched"
     path.write_text(out, encoding="utf-8")
@@ -125,8 +160,8 @@ def ini_ok(path: Path) -> bool:
     if not path.is_file():
         return False
     txt = path.read_text(encoding="utf-8", errors="replace")
-    return all(f"{k}\n" in txt or txt.endswith(k) for k in INI_APPEND[:-1]) \
-        and "#OplusVersion=2099123102" in txt
+    lines = {ln.strip() for ln in txt.splitlines()}
+    return INI_VERSION_HDR in lines and all(k in lines for k in INI_APPEND)
 
 
 def derive_dpi_watch() -> str:
@@ -290,10 +325,17 @@ def build() -> None:
         print(f"  {note}")
 
 
-def check() -> None:
+def check_ini() -> None:
     for ini in INI_TARGETS:
         if ini.is_file():
             assert ini_ok(ini), f"WCNSS ini not fully patched: {ini}"
+
+
+def check(ini_only: bool = False) -> None:
+    check_ini()
+    if ini_only:
+        print("check OK: WCNSS inis patched and verified (--ini-only)")
+        return
     flashd = TREE / "system_ext/bin/gt2pro_flashd"
     assert flashd.is_file() and flashd.read_bytes() == \
         (BAKE_SRC / "gt2pro_flashd").read_bytes(), "flashd mismatch"
@@ -322,10 +364,17 @@ def check() -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--ini-only", action="store_true",
+                    help="only patch/check WCNSS_qcom_cfg.ini (preserves stage117)")
     args = ap.parse_args()
     print("== stage88_bake_tweaks ==")
     if args.check:
-        check()
+        check(ini_only=args.ini_only)
+        return
+    if args.ini_only:
+        for ini in INI_TARGETS:
+            print(f"  ini {ini.relative_to(ROM)}: {patch_ini(ini)}")
+        check(ini_only=True)
         return
     build()
     check()

@@ -124,6 +124,7 @@ _Static_assert(sizeof(audio_effect_library_t) == 56, "audio_effect_library_t siz
 #define EFFECT_PARAM_SET_VALUES    5
 #define EFFECT_PARAM_CPDP_VALUES   0x01000000
 #define EFFECT_PARAM_PROFILE       0x0A000000
+#define EFFECT_PARAM_SET_PREGAIN   16
 
 #define DS_PARAM_GEQ_ENABLE        106
 #define DS_PARAM_GEQ_BAND_GAINS    110
@@ -132,6 +133,7 @@ _Static_assert(sizeof(audio_effect_library_t) == 56, "audio_effect_library_t siz
 #define AUDIOX_KEY_PREFIX          0x10010000u
 #define AUDIOX_KEY_SET_PROFILE     0x100100bbu
 #define AUDIOX_KEY_SET_EQ_GAINS    0x100100bcu
+#define AUDIOX_KEY_SET_VOLUME_DB   0x100100c2u
 #define AUDIOX_KEY_SET_EQ_ENABLE   0x100100c9u
 
 static const char *const kBridgeName = "Audiox Dolby Bridge";
@@ -327,10 +329,19 @@ static void convert_10band_q22_to_20band_dolby(const int32_t *gains10, int32_t *
 static int32_t bridge_process(effect_handle_t self, audio_buffer_t *inBuffer,
                               audio_buffer_t *outBuffer) {
     bridge_ctx_t *ctx = (bridge_ctx_t *)self;
-    if (!ctx || !ctx->inner || !*ctx->inner || !(*ctx->inner)->process) {
+    if (!ctx || !inBuffer || !outBuffer) {
         return ERR_EINVAL;
     }
-    return (*ctx->inner)->process(ctx->inner, inBuffer, outBuffer);
+    /*
+     * Pass audio straight through without running a second libswdap_v3_6.so
+     * process() pass on top of Effect ID 11 (DAP, driven by DolbyBridgeService).
+     * Double-processing stacked Movie-mode leveler/EQ/boost on every stream.
+     */
+    if (inBuffer->raw && outBuffer->raw && inBuffer->raw != outBuffer->raw &&
+        inBuffer->frameCount > 0) {
+        memcpy(outBuffer->raw, inBuffer->raw, inBuffer->frameCount * 8u);
+    }
+    return 0;
 }
 
 static int32_t bridge_process_reverse(effect_handle_t self, audio_buffer_t *inBuffer,
@@ -424,6 +435,11 @@ static int32_t handle_audiox_set_param(bridge_ctx_t *ctx, uint32_t cmdSize, cons
             }
             LOGI("setEQGains mode=%d count=%d rc=%d", payload[0], payload[1], rc);
         }
+        write_reply_status(replySize, pReplyData, 0);
+        return 0;
+    }
+
+    if (key == AUDIOX_KEY_SET_VOLUME_DB) {
         write_reply_status(replySize, pReplyData, 0);
         return 0;
     }

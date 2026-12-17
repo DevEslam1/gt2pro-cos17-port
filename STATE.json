@@ -23,7 +23,7 @@
     "60_charging": "done (thermal cliffs smoothed ~500mA steps; smart/AI charge default OFF; speed_charge_mode enabled; dtbo warm-limit patch restored+AVB verified; v2/scripts/stage60_charging.py, v2/docs/CHARGING_AUDIT.md)",
     "70_camera": "done (GT2 OplusCamera 5.020.849, GT2 camera libs/configs, donor camera APEXes removed)",
     "80_audio_conn": "done (mixer_paths vendor sku + vibrator effect lib restored to GT2 stock; Type-C fix/NFC/GPS/BT/telephony verified stock-consistent; v2/docs/REMAINING_AUDIT.md)",
-    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip, 6,528,408,458 B)",
+    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip, 6,528,408,511 B)",
     "65_extras": "done (ro.oplus.key.actionbutton removed -> Plus-Key settings hidden; dynamic HAL extra removed; sensors.ssc.so(32)+oplus_sensor_ssr restored to GT2 stock; v2/scripts/stage65_extras.py)",
     "85_perf": "done (zram selector recursion fixed -> lz4 fallback; disable_backpressure=1 restored; skiagl + predict_hwc=0 kept; v2/docs/PERFORMANCE_AUDIT.md)",
     "86_vendor": "done (thermallevel/codecs/public.libraries restored to GT2 stock; proven NE2210-derived HAL stack kept; 0 GT2 files missing; v2/docs/VENDOR_AUDIT.md)",
@@ -56,7 +56,8 @@
     "116_vibrator_ohaptics_ringtone": "done (added oplus.hardware.vibrator_oplus_v1 in oplus.feature.android.xml so OplusVibratorHalWrapper uses IOplusVibrator/RichtapVibrator over /dev/awinic_haptic; disabled oplus.software.audio.haptic_channel_support in feature_multimedia_unique so Telecom invokes motor ringtone vibration instead of dropped ExternalVibration; remapped all unmapped effect_waveform entries [283 overrides] in effect_waveform_override.xml to 8116 waveforms; v2/scripts/stage116_vibrator_ohaptics_ringtone.py)",
     "117_remove_tweaks_and_relax_watch": "done (removed system_ext/priv-app/GT2ProTweaks + fs_config/file_contexts entries; removed dead gt2pro_reboot_req from gt2pro_dpi_watch.sh and relaxed loop sleep to 15s screen-on / 60s screen-off; v2/scripts/stage117_remove_tweaks_and_relax_watch.py)",
     "118_region_cn_cleanup": "done (cleaned safe CN leftovers in my_region/etc/extension/{com.oplus.app-features.xml,com.oplus.oplus-feature.xml} for EUEX while preserving all protected deepthinker/phone/incallui/telecom/usb_service_for_cta/radio/lockassistant keys; stage118_region_cn_cleanup.py --check and stage50_region.py --dry-run pass)",
-    "119_adreno730_uv": "done (applied Step-1 Adreno 730 Undervolt in-place to qcom,level across stock GT2 vendor_boot.img DTBs [32/42 corners patched, 42/42 verified] + AVB re-signed -> v2/50_patches/vendor_boot.img; stock vendor_ramdisk 5.10.226 modules preserved; stage119_adreno730_uv.py --check passes)"
+    "119_adreno730_uv": "done (applied Step-1 Adreno 730 Undervolt in-place to qcom,level across stock GT2 vendor_boot.img DTBs [32/42 corners patched, 42/42 verified] + AVB re-signed -> v2/50_patches/vendor_boot.img; stock vendor_ramdisk 5.10.226 modules preserved; stage119_adreno730_uv.py --check passes)",
+    "120_wifi_and_audio_fix": "done (Wi-Fi WCNSS_qcom_cfg.ini tuned + #OplusVersion=2099123103 for persist refresh; Audiox Dolby Bridge pass-through prevents duplicate Movie-mode libswdap_v3_6 processing; GT2 stock multimedia_dolby_dax_default.xml restored with volume-leveler disabled)"
   },
   "deleted_lockscreen_aod_patches": [
     "fix_p1_lockscreen_aod_region.py",

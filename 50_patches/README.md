@@ -12,7 +12,7 @@
 - `v2/00_inputs/` & `v2/10_donor/` & `v2/20_target/`: Source donor & stock images (`stage00_inputs.py`).
 - `v2/30_tree/`: Unpacked writable partition trees (`my_product`, `my_stock`, `my_region`, `my_manifest`, `my_carrier`, `odm`, `product`, `system_ext`, `vendor`).
 - `v2/50_patches/`: Patch artifacts, backups (`*.pre*`, `*.orig`), native source (`bake_src/`), patched `system.img`, `dtbo.img`, `vendor_dlkm.img`.
-- `v2/scripts/`: Reproducible, idempotent Python stage scripts (`stage00` -> `stage119`), most supporting `--check`.
+- `v2/scripts/`: Reproducible, idempotent Python stage scripts (`stage00` -> `stage120`), most supporting `--check`.
 - `v2/40_out/images/`: Final EROFS (`-d2 -zlz4hc,12`) + physical images for `fastbootd` / recovery zip (`stage90_package.py`).
 
 ---
@@ -75,7 +75,7 @@ This was caused by **four** independent bugs interacting across `SystemUI`, `ser
   1. Donor `Settings.apk` (`sharedUserId="android.uid.system"`, cannot be re-signed) binds `com.oplus.dolbyeffect.controlservice.START` (missing when `oplus.software.audio.audiox_support` is off) or `AudioxService` (unexported, `uid 1000` only -> `SecurityException` / ANR).
   2. GT2 Pro `odm` uses HIDL audio HAL (`android.hardware.audio.service_64`) + `libswdap_v3_6.so` (Dolby DAX 3.6).
 - **Fix (Zero `Settings.apk` modification):**
-  - **Stage 100 (`v2/50_patches/bake_src/dolby_bridge/audiox_dolby_bridge.c`):** Freestanding C `aarch64` SoundFX library `odm/lib64/soundfx/libaudiox_dolby_bridge.so` exporting `AELI` (`tag=0x41454c54`) registered in `odm/etc/audio_effects.xml` under AudioX UUID `41f6c0f4-5d8f-11ec-bf63-0242ac130002`.
+  - **Stage 100 (`v2/50_patches/bake_src/dolby_bridge/audiox_dolby_bridge.c`):** Freestanding C `aarch64` SoundFX library `odm/lib64/soundfx/libaudiox_dolby_bridge.so` exporting `AELI` (`tag=0x41454c54`) registered in `odm/etc/audio_effects.xml` under AudioX UUID `41f6c0f4-5d8f-11ec-bf63-0242ac130002` (runs as a transparent pass-through in `stage120` so `AudioxService` does not double-process Dolby DAX on top of `DolbyBridgeService`).
   - **Stage 101 (`v2/50_patches/bake_src/dolby_service_bridge/`):** Standalone persistent `system_ext/priv-app/DolbyServiceBridge/DolbyServiceBridge.apk` (`com.gt2pro.dolbybridge`) answering `com.oplus.dolbyeffect.controlservice.START` and implementing all 16 `IOplusEffectService` Binder transactions directly against Dolby DAX 3.6 (`9d4921da-8225-4f29-aefa-39537a04bcaa`) on session 0.
   - `system_ext/etc/sysconfig/dolby_service_bridge.xml` grants `<allow-in-power-save>` and `<hidden-api-whitelisted-app>` (needed for `AudioEffect.setParameter(int, byte[])`).
   - `DolbyBridgeService.detectConnectedDevice()` reports `"2"` (Bluetooth/BLE), `"4"` (Wired/USB), `"1"` (Speaker) for `dolby_get_device_status` so `DolbyAudioModePreference` shows the Music Equalizer UI on headphones/BT.
@@ -89,7 +89,8 @@ This was caused by **four** independent bugs interacting across `SystemUI`, `ser
 ### 9. Remaining System, Connectivity, Camera, Charging & Audio Fixes
 - **Color Mode 303 & Contextual Search (`stage31_system_patch.py`, `stage92_contextualsearch.py`):** Remapped `oplus-services.jar` intents `303/307 -> 256` and patched `ContextualSearchManagerService.enforcePermission -> return-void` in `services.jar` so Google/Circle to Search works cleanly.
 - **5GHz Hotspot (`stage91_softap_patch.py`):** Patched `oplus-wifi-service.jar` (`isSoftapInOnly2GRegion -> false`, `pickSoftapBand "2G" -> "5Gband1"`).
-- **WCNSS / Tweaks Bake (`stage88_bake_tweaks.py`):** Baked 5G/BT-coex keys into `vendor` `qca6490` Wi-Fi INIs, carrier config, and `gt2pro_runtime` init service.
+- **WCNSS / Tweaks Bake (`stage88_bake_tweaks.py`, `stage120_wifi_and_audio_fix.py`):** Baked 5G/BT-coex and low-stall keys into both `odm/vendor/etc/wifi/WCNSS_qcom_cfg.ini` and `vendor/etc/wifi/qca6490/WCNSS_qcom_cfg.ini` (`#OplusVersion=2099123103` so `init.oplus.wifi.sh` refreshes `/mnt/vendor/persist/wlan/WCNSS_qcom_cfg.ini` on boot; `gRuntimePMDelay=5000`, `gEnableModulatedDTIM=1`, `gMaxLIModulatedDTIM=1`, `enable_mod_dtim_on_system_suspend=0`, `bcast_twt=0`, `enable_twt=0`, `gNeighborLookupThreshold=82`, `gper_roam_enabled=0`, `gper_roam_low_rate_th=50`, `gEnableNUDTracking=0`). Use `stage88 --ini-only` so `stage117` (`GT2ProTweaks` removal) is preserved.
+- **Low-Volume Audio Auto-Ramp Fix (`stage120_wifi_and_audio_fix.py`):** Restored GT2 stock `odm/etc/dolby/multimedia_dolby_dax_default.xml` with `volume-leveler-enable="false"`, `volume-leveler-amount="0"`, and `mi-dv-leveler-steering-enable="false"` across all profiles, combined with pass-through `libaudiox_dolby_bridge.so` so low speaker volume steps stay stable without auto-ramping.
 - **Camera (`stage70_camera.py`):** Restored stock GT2 `OplusCamera 5.020.849`, libs/configs, and removed donor camera APEXes.
 - **Charging, Hyper-Mode, SOH & Bypass (`stage60_charging.py`, `stage111_hyperchg_config.py`, `stage115_bypass_charging_dtbo.py`):**
   - `stage60_charging.py`: Smoothed thermal charging steps (~500mA), AI/smart charging default OFF, `com.oplus.battery.speed_charge_mode=true` (Rapid charging toggle), and `dtbo.img` warm-limit patch (`1200/1100/500/1500 mA`).
