@@ -23,7 +23,7 @@
     "60_charging": "done (thermal cliffs smoothed ~500mA steps; smart/AI charge default OFF; speed_charge_mode enabled; dtbo warm-limit patch restored+AVB verified; v2/scripts/stage60_charging.py, v2/docs/CHARGING_AUDIT.md)",
     "70_camera": "done (GT2 OplusCamera 5.020.849, GT2 camera libs/configs, donor camera APEXes removed)",
     "80_audio_conn": "done (mixer_paths vendor sku + vibrator effect lib restored to GT2 stock; Type-C fix/NFC/GPS/BT/telephony verified stock-consistent; v2/docs/REMAINING_AUDIT.md)",
-    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip, 6,528,408,511 B)",
+    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.1.zip, 6,528,408,487 B)",
     "65_extras": "done (ro.oplus.key.actionbutton removed -> Plus-Key settings hidden; dynamic HAL extra removed; sensors.ssc.so(32)+oplus_sensor_ssr restored to GT2 stock; v2/scripts/stage65_extras.py)",
     "85_perf": "done (zram selector recursion fixed -> lz4 fallback; disable_backpressure=1 restored; skiagl + predict_hwc=0 kept; v2/docs/PERFORMANCE_AUDIT.md)",
     "86_vendor": "done (thermallevel/codecs/public.libraries restored to GT2 stock; proven NE2210-derived HAL stack kept; 0 GT2 files missing; v2/docs/VENDOR_AUDIT.md)",

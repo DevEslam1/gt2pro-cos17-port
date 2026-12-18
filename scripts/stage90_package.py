@@ -10,7 +10,7 @@ Inputs
 Outputs
     v2/40_out/images/*.img             every image the installer flashes
     v2/40_out/SHA256SUMS
-    ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip
+    ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.1.zip
 
 Usage
     python3 v2/scripts/stage90_package.py [--skip-repack] [--skip-zip] [--parts a,b]
@@ -44,7 +44,7 @@ BACKUP_VB = ROM / "kernels/wild-510/device_backup/vendor_boot_a.img"  # stage20
 OUT = ROM / "v2/40_out"
 OUT_IMGS = OUT / "images"
 INSTALLER = ROM / "work/out"
-ZIP = ROM / "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip"
+ZIP = ROM / "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.1.zip"
 
 MKFS = ROM / "tools/bin/mkfs.erofs"
 FSCK = ROM / "tools/bin/fsck.erofs"
