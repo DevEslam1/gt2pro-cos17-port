@@ -114,7 +114,13 @@ def check(tree: Path) -> None:
     for rel in MP_CONFIGS:
         assert (tree / "my_product" / rel).is_file(), f"missing my_product/{rel}"
     for rel in PD_FILES[:2]:
-        assert (tree / "product" / rel).is_file(), f"missing product/{rel}"
+        pd_j = tree / "product" / rel
+        ov_j = tree / "my_product/product_overlay" / rel
+        assert pd_j.is_file(), f"missing product/{rel}"
+        assert ov_j.is_file(), f"missing my_product/product_overlay/{rel}"
+        assert md5_file(pd_j) == md5_file(ov_j), (
+            f"SDK jar mismatch between product/{rel} and my_product/product_overlay/{rel}"
+        )
     print(f"  [OK] OplusCamera 7.006.123 verified ({sz:,} B, md5 {md5})")
     print("stage129 --check PASS")
 
@@ -188,13 +194,20 @@ def main() -> None:
                     print(f"  [SWAP] my_product/lib64/{s.name} ({s.stat().st_size:,} B)")
         print(f"  [DONE] camera JNI libs updated: {libs_copied} (new: {len(new_libs)})")
 
-        # 4. product/framework camera SDK jars + oat
+        # 4. product/framework AND my_product/product_overlay/framework camera SDK jars + oat
+        # (my_product/product_overlay overlays /product at runtime on ColorOS,
+        #  so leaving old GT2 jars there shadows the 155 SDK jars and crashes
+        #  with NoClassDefFoundError: com.oplus.ocs.camera.UxThreadPool.)
         pd_dst = tree / "product"
+        ov_dst = tree / "my_product/product_overlay"
         for rel in PD_FILES:
             s = pd_src / rel
             if s.is_file():
                 backup_and_copy(s, pd_dst / rel, f"product/{rel}")
                 print(f"  [COPY] product/{rel} ({s.stat().st_size:,} B)")
+                if (ov_dst / rel).is_file() or rel.endswith(".jar"):
+                    backup_and_copy(s, ov_dst / rel, f"my_product/product_overlay/{rel}")
+                    print(f"  [COPY] my_product/product_overlay/{rel} ({s.stat().st_size:,} B)")
 
         # 5. Register any newly added my_product/lib64 libs in config
         if new_libs:

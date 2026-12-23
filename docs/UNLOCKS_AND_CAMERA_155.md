@@ -21,6 +21,7 @@ Summary of the changes applied in `v2.2` on top of `stage122`–`stage126`.
   - `my_product/etc/camera/{calibrationCfg.xml,cdr_aging_set.json,engineer_camera_config,engineer_camera_config.json}`
   - 14 differing camera JNI libs in `my_product/lib64/` (Dolby libs untouched)
   - `product/framework/com.oplus.camera.unit.sdk{,.adapter}.jar` + `oat/arm64/*`
+  - `my_product/product_overlay/framework/com.oplus.camera.unit.sdk{,.adapter}.jar` + `oat/arm64/*` (critical: `my_product/product_overlay` overlays `/product` at runtime on ColorOS; leaving the old GT2 4.6 MB jars there shadows the 155 5.3 MB SDK and crashes with `NoClassDefFoundError: com.oplus.ocs.camera.UxThreadPool`)
 - Backups saved under `v2/50_patches/pre129_camera/`.
 
 ## Boot Animation Fix (`my_product/media/bootanimation/bootanimation.zip`)
