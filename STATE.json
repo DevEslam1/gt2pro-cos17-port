@@ -4,7 +4,7 @@
   "created": "2026-12-12",
   "decisions": {
     "brightness_min": 8,
-    "camera": "stock GT2 OplusCamera 5.020.849",
+    "camera": "155 OplusCamera 7.006.123 / vc60000 (stage129)",
     "region": "EUEX_all",
     "donor": "op16 ota.zip (PYB110_17.0.1.201, Android 17, SDK 37, CN01)",
     "target_stock": "realme gt2pro ota stock.zip (RMX3301_11.H.19, Android 15, SDK 35, EEA)",
@@ -23,7 +23,7 @@
     "60_charging": "done (thermal cliffs smoothed ~500mA steps; smart/AI charge default OFF; speed_charge_mode enabled; dtbo warm-limit patch restored+AVB verified; v2/scripts/stage60_charging.py, v2/docs/CHARGING_AUDIT.md)",
     "70_camera": "done (GT2 OplusCamera 5.020.849, GT2 camera libs/configs, donor camera APEXes removed)",
     "80_audio_conn": "done (mixer_paths vendor sku + vibrator effect lib restored to GT2 stock; Type-C fix/NFC/GPS/BT/telephony verified stock-consistent; v2/docs/REMAINING_AUDIT.md)",
-    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.1.zip, 6,528,409,243 B)",
+    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip, 6,533,205,867 B)",
     "65_extras": "done (ro.oplus.key.actionbutton removed -> Plus-Key settings hidden; dynamic HAL extra removed; sensors.ssc.so(32)+oplus_sensor_ssr restored to GT2 stock; v2/scripts/stage65_extras.py)",
     "85_perf": "done (zram selector recursion fixed -> lz4 fallback; disable_backpressure=1 restored; skiagl + predict_hwc=0 kept; v2/docs/PERFORMANCE_AUDIT.md)",
     "86_vendor": "done (thermallevel/codecs/public.libraries restored to GT2 stock; proven NE2210-derived HAL stack kept; 0 GT2 files missing; v2/docs/VENDOR_AUDIT.md)",
@@ -58,7 +58,15 @@
     "118_region_cn_cleanup": "done (cleaned safe CN leftovers in my_region/etc/extension/{com.oplus.app-features.xml,com.oplus.oplus-feature.xml} for EUEX while preserving all protected deepthinker/phone/incallui/telecom/usb_service_for_cta/radio/lockassistant keys; stage118_region_cn_cleanup.py --check and stage50_region.py --dry-run pass)",
     "119_adreno730_uv": "done (applied Step-1 Adreno 730 Undervolt in-place to qcom,level across stock GT2 vendor_boot.img DTBs [32/42 corners patched, 42/42 verified] + AVB re-signed -> v2/50_patches/vendor_boot.img; stock vendor_ramdisk 5.10.226 modules preserved; stage119_adreno730_uv.py --check passes)",
     "120_wifi_and_audio_fix": "done (Wi-Fi WCNSS_qcom_cfg.ini tuned + #OplusVersion=2099123103 for persist refresh; Audiox Dolby Bridge pass-through prevents duplicate Movie-mode libswdap_v3_6 processing; GT2 stock multimedia_dolby_dax_default.xml restored with volume-leveler disabled)",
-    "121_systemui_sig_perm": "done (services.jar classes3.dex AppIdPermissionPolicy.shouldGrantPermissionBySignature -> return true; fixes clean-install SystemUI INTERACT_ACROSS_USERS_FULL crash)"
+    "121_systemui_sig_perm": "done (services.jar classes3.dex AppIdPermissionPolicy.shouldGrantPermissionBySignature -> return true; fixes clean-install SystemUI INTERACT_ACROSS_USERS_FULL crash)",
+    "122_le_audio_lhdc": "done (my_product/build.prop: LE Audio white-list/over-SPP + BAP broadcast assist/source + BAP unicast + VCP/CSIP/MCP/CCP + leaudio_mode=ums-cg + spatial audio/HOGP/spatializer oplus + LHDC v3/v5 + LHDC_RING; system_ext/etc/build.prop: aptX Voice/SWB power mgmt + LE Audio offload/bypass allowlist/dual SWB + a2dp.lhdc; kernel untouched)",
+    "123_egypt_carriers": "done (Orange 60201 / Vodafone 60202 / Etisalat 60203 / WE 60204: carrierReady oplus_carrier_config + app-features for VoLTE/VoWiFi/5G SA/VoNR/IMS; Vodafone volte_visible fixed 1; Etisalat keeps disable_vowifi_on_airplaneon; main my_region carrier config Egypt operator blocks; fs_config/file_contexts entries; existing Egypt APNs preserved+verified)",
+    "124_charge_limit": "done (ChargeLimit.apk com.gt2pro.chargelimit built+signed in system_ext/priv-app/ChargeLimit: Activity 80/85/90/Off, Quick Tile cycle 80->85->90->Off, ongoing notification with Turn off, Settings.Global gt2pro_charge_limit; privapp WRITE_SECURE_SETTINGS + default POST_NOTIFICATIONS + sysconfig; root init-shell daemon gt2pro_charge_limit.sh polls setting and writes chg_up_limit 1,<limit>,0,<limit-5>,0 / 0,0,0,0,0 with kernel auto stop/resume; init rc chmod 0666; shell->vendor_sysfs_usb_supply CIL appended to vendor and debug policies; kernel untouched, stage104 mismatched policy hashes untouched)",
+    "125_display_color": "done (DisplayColor.apk com.gt2pro.displaycolor built+signed in system_ext/priv-app/DisplayColor: Activity enable switch + RGB gain 0-200%, saturation 0-200%, gamma/midtone 50-200%, color temp 3000-8500K, reset; writes Settings.Global gt2pro_color_* + 16-float column-major matrix; privapp WRITE_SECURE_SETTINGS; root init-shell daemon gt2pro_display_color.sh applies SurfaceFlinger transaction 1015 every 2s and identity when disabled; shell->surfaceflinger_service find + shell->surfaceflinger binder call/transfer CIL appended to vendor and debug policies; kernel untouched, stage97 Direct Backlight untouched, stage104 mismatched policy hashes untouched)",
+    "126_background_freeze_fix": "done (my_region/etc/extension/com.oplus.oplus-feature.xml: removed donor oplus.software.hans_restriction_exp and oplus.software.startup_strategy_restrict, ensured oplus.software.hans_restriction absent; OplusBgSceneManager.isHansFeatureEnable/HansConfig.updateHansEnable -> mHansEnabled false -> sys.hans.enable=false and HANS cgroup freeze disabled, OGuard/CpnProxy restriction path disabled; restores stock GT2 global startup/broadcast strategy; keeps stock persist.vendor.enable.hans=true, forwardly_freeze, oguard.enable and pms_app_frozen; no kernel/CIL/APK/display/stage97/stage104 changes; --check passes)",
+    "127_unlock_features": "done (global call recording unlocked across all 99 country XMLs; enable_lightfeature_notificationshade=false for full SpotLight/Liquid Glass shade; removed dead CN aod_not_exp_theme from my_region; added oplus.hardware.display.motion_sickness and oplus.software.multiapp.add_more_multiapps to my_product; services.jar classes4.dex WindowState.isSecureLocked -> return false with refreshed fsv_meta; backup system.img.pre127)",
+    "128_ai_unirender_fixes": "done (my_stock app_v2.xml unblocked com.oplus.aimemory and com.oplus.aipaint; added com.oplus.aipaint.function_switch=true; my_product build.prop set ro.oplus.sys.unirender.composeuni.enable=0)",
+    "129_camera_155": "done (transplanted 155 OplusCamera 7.006.123 APK/prof/oat + configs + 14 lib64 JNI libs + product/framework SDK jars/oat; backup v2/50_patches/pre129_camera)"
   },
   "deleted_lockscreen_aod_patches": [
     "fix_p1_lockscreen_aod_region.py",
@@ -75,7 +83,12 @@
     "display_props_extra": "stage30 also enforces donor COS17 props (minifps.normalize=true, vrr.pdfr, vrr.high.load.refresh.rate, sys.oplus.display.refreshrate_thread) and GT2 vendor SF keys (predict_hwc=0, game_default_frame_rate_override=60)",
     "precompiled_sepolicy_hash_repair": "stage103: found+fixed pre-existing mismatch — odm precompiled_sepolicy sha side files never matched donor plat/system_ext/product CILs, so secpolicyd recompiled from CIL every boot; rebuilt precompiled{,_debug} with secilc 3.9 and rewrote hashes sha256(cil||mapping/202604.cil) (plat ff615285, system_ext ae6b746d, product d1e28ca7; debug plat/product reproduce donor stored hashes); hashes now match so precompiled will be used — boot test still required, mismatch one .sha256 file to fall back to CIL compile",
     "battery_kernel_stage103": "no change: charger V12 healthy; smart/AI charge OFF (no ai_cv_curve/ai_cv_fc_thresh in GT2 kernel); wireless OFF (no HW); no kernel edit needed for gameopt V2/gameinference/vibrator (aw8697+qcom-haptics+/proc/game_opt present); powermodel not transplanted",
-    "contacts_crash_v3.4": "non-reproducible on WildCustom v3.4 (verified live on 2ddcd81c: logcat -b crash empty, no NightModeUtils/preInflate StackOverflowError; previous exits were o-kill/exit_self under memory pressure)"
+    "contacts_crash_v3.4": "non-reproducible on WildCustom v3.4 (verified live on 2ddcd81c: logcat -b crash empty, no NightModeUtils/preInflate StackOverflowError; previous exits were o-kill/exit_self under memory pressure)",
+    "le_audio_lhdc": "stage122 build.prop only (LE Audio/Auracast/spatial/LHDC); locked WildCustom v3.4 has CONFIG_BT_LE=y and unconditional L2CAP ECRED; kernel untouched; see v2/docs/LE_AUDIO_LHDC.md",
+    "egypt_carriers": "stage123 Orange/Vodafone/Etisalat/WE carrierReady profiles + main my_region operator blocks + fs entries; existing Egypt APNs preserved/verified; see v2/docs/EGYPT_CARRIERS.md",
+    "charge_limit": "stage124 ChargeLimit priv-app + QS tile + notification + root shell daemon to chg_up_limit (80/85/90 stop, recharge=limit-5); stage104 mismatched policy hashes kept; see v2/docs/CHARGE_LIMIT.md",
+    "display_color": "stage125 DisplayColor priv-app + root shell daemon applying a compositor color matrix via SurfaceFlinger transaction 1015 (RGB gain/gamma/saturation/color temp); no kernel or display HAL/PCC change, stage97 Direct Backlight and Oplus color modes preserved; stage104 mismatched policy hashes kept; see v2/docs/DISPLAY_COLOR.md",
+    "background_freeze": "stage126 removes donor hans_restriction_exp + startup_strategy_restrict from my_region feature XML to disable HANS/OGuard freeze gate and restore stock GT2 global startup behavior while keeping stock persist.vendor.enable.hans=true/forwardly_freeze/oguard.enable/pms_app_frozen; no kernel/CIL changes, stage104 mismatched policy hashes kept; see v2/docs/BACKGROUND_FREEZE.md"
   },
   "outputs": {
     "zip": "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip",
@@ -88,6 +101,12 @@
     "color_mode_303_fix": "v2/docs/COLOR_MODE_303_FIX.md",
     "fingerprint_hbm_fix": "v2/docs/FINGERPRINT_HBM_FIX.md",
     "known_pitfalls": "v2/docs/KNOWN_PITFALLS.md",
-    "module_bake": "v2/docs/MODULE_BAKE.md"
+    "module_bake": "v2/docs/MODULE_BAKE.md",
+    "le_audio_lhdc": "v2/docs/LE_AUDIO_LHDC.md",
+    "egypt_carriers": "v2/docs/EGYPT_CARRIERS.md",
+    "charge_limit": "v2/docs/CHARGE_LIMIT.md",
+    "display_color": "v2/docs/DISPLAY_COLOR.md",
+    "background_freeze": "v2/docs/BACKGROUND_FREEZE.md",
+    "unlocks_and_camera_155": "v2/docs/UNLOCKS_AND_CAMERA_155.md"
   }
 }

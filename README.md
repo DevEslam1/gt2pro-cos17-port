@@ -10,10 +10,10 @@ Reproducible patch pipeline, audit documentation, native sources (`50_patches/ba
 
 | Path | Purpose |
 |------|---------|
-| `scripts/stage00_*.py` .. `stage120_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
+| `scripts/stage00_*.py` .. `stage129_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
 | `scripts/erofs_util.py` | Shared EROFS extract / inspect helper |
-| `50_patches/bake_src/` | Native C/Java sources (`dolby_bridge`, `dolby_service_bridge`, `dual_flash`, `ota_stub`, `gt2pro_runtime.sh`, `gt2pro_flashd`, `oplus_carrier_config.xml`) |
-| `docs/` | Root-cause audits (`DISPLAY_AUDIT.md`, `CHARGING_AUDIT.md`, `GAME_HAL_V2.md`, `FINGERPRINT_HBM_FIX.md`, `KERNEL.md`, `PORTING_PLAYBOOK.md`, etc.) |
+| `50_patches/bake_src/` | Native C/Java sources (`dolby_bridge`, `dolby_service_bridge`, `dual_flash`, `ota_stub`, `gt2pro_runtime.sh`, `gt2pro_flashd`, `gt2pro_charge_limit.sh`, `charge_limit/`, `gt2pro_display_color.sh`, `display_color/`, `oplus_carrier_config.xml`) |
+| `docs/` | Root-cause audits (`DISPLAY_AUDIT.md`, `CHARGING_AUDIT.md`, `GAME_HAL_V2.md`, `FINGERPRINT_HBM_FIX.md`, `LE_AUDIO_LHDC.md`, `EGYPT_CARRIERS.md`, `CHARGE_LIMIT.md`, `DISPLAY_COLOR.md`, `BACKGROUND_FREEZE.md`, `KERNEL.md`, `PORTING_PLAYBOOK.md`, etc.) |
 | `STATE.json` | Canonical record of design decisions, active stages, and verified outputs |
 | `40_out/flash_fastbootd.sh` | Fastbootd helper for flashing partition images |
 | `40_out/SHA256SUMS` | Reference checksums for built images and final ZIP |
@@ -32,7 +32,7 @@ See [docs/PORTING_PLAYBOOK.md](docs/PORTING_PLAYBOOK.md) for full details and tr
    - Fingerprint overlays & Apollo direct backlight (`stage95`, `stage97`)
    - ScreenLayout `0x22` clamp, native Dual Flash + Circle to Search (`stage98`, `stage99`)
    - Native Dolby bridge + service bridge + OTA Port card (`stage100`, `stage101`, `stage102`)
-4. **HAL V2, Thermal, Vibrator, DPI 480, Charging, UV, Wi-Fi & Audio (`stage103` → `stage120`)**:
+4. **HAL V2, Thermal, Vibrator, DPI 480, Charging, UV, Wi-Fi, Audio & New Features (`stage103` → `stage129`)**:
    - `stage103_game_hal_v2.py` → `stage104_bootfix.py` → `stage106_vndk_shadow_bootfix.py` → `stage109_a17_inplace_soname.py` *(supersedes 105/107/108)*
    - `stage110_gtmode_privapp.py`, `stage112_gt_thermal_and_zram_lz4.py`
    - `stage111_hyperchg_config.py` (`charging_hyper_mode_config.txt` + `single_charging_hyper_mode_config.txt` with `SINGLE_HYPER_SUPPORT:=65` for 65W `isSupportSpeedCharge=1`, paired with `com.oplus.battery.speed_charge_mode` in `stage60_charging.py`)
@@ -42,4 +42,13 @@ See [docs/PORTING_PLAYBOOK.md](docs/PORTING_PLAYBOOK.md) for full details and tr
    - `stage117_remove_tweaks_and_relax_watch.py` (removes `GT2ProTweaks`, relaxes `gt2pro_dpi_watch.sh` to `15s` screen-on / `60s` screen-off)
    - `stage118_region_cn_cleanup.py`, `stage119_adreno730_uv.py` (EU `my_region` cleanup + Adreno 730 Step-1 GPU undervolt)
    - `stage120_wifi_and_audio_fix.py` (`stage88 --ini-only` Wi-Fi `WCNSS_qcom_cfg.ini` stall/DTIM/TWT/RuntimePM tuning + `#OplusVersion=2099123103` persist refresh; pass-through `libaudiox_dolby_bridge.so` + stock `multimedia_dolby_dax_default.xml` with `volume-leveler` disabled to stop low-volume auto-ramping)
+   - `stage121_systemui_sig_perm.py` (`services.jar` signature-permission fix for clean-install SystemUI crash)
+   - `stage122_le_audio_lhdc.py` (LE Audio BAP/VCP/CSIP/MCP/CCP + Auracast broadcast + spatial audio + LHDC v3/v5 props; locked kernel untouched; [docs](docs/LE_AUDIO_LHDC.md))
+   - `stage123_egypt_carriers.py` (Orange/Vodafone/Etisalat/WE VoLTE/VoWiFi/5G SA/VoNR/IMS carrierReady profiles, main Egypt blocks, APN verification; [docs](docs/EGYPT_CARRIERS.md))
+   - `stage124_charge_limit.py` (ChargeLimit priv-app + Quick Tile + notification + root shell daemon driving kernel `chg_up_limit` for 80/85/90% stop/resume; [docs](docs/CHARGE_LIMIT.md))
+   - `stage125_display_color.py` (DisplayColor priv-app + root shell daemon applying a compositor color matrix via SurfaceFlinger 1015: RGB gain, gamma, saturation, color temperature; kernel/stage97 Direct Backlight untouched; [docs](docs/DISPLAY_COLOR.md))
+   - `stage126_background_freeze_fix.py` (removes donor `hans_restriction_exp` / `startup_strategy_restrict` flags from `my_region` feature XML so HANS/OGuard lock-screen app freezing is disabled and stock GT2 global startup behavior is restored; kernel untouched; [docs](docs/BACKGROUND_FREEZE.md))
+   - `stage127_unlock_features.py` (removes call-recording block flags across all 99 country XMLs, sets `enable_lightfeature_notificationshade=false`, removes dead CN `aod_not_exp_theme`, adds `oplus.hardware.display.motion_sickness` + `oplus.software.multiapp.add_more_multiapps`, and patches `services.jar` `WindowState.isSecureLocked` -> `return false` with refreshed `fsv_meta`)
+   - `stage128_ai_unirender_fixes.py` (unblocks `com.oplus.aimemory` + `com.oplus.aipaint` in `my_stock/etc/config/app_v2.xml`, adds `com.oplus.aipaint.function_switch=true`, and sets `ro.oplus.sys.unirender.composeuni.enable=0`)
+   - `stage129_camera_155.py` (transplants 155 `OplusCamera` 7.006.123 / vc60000 APK/prof/oat + configs + 14 JNI libs + `product/framework` SDK jars/oat; [docs](docs/UNLOCKS_AND_CAMERA_155.md))
 5. **Verify & Package (`--check` + `stage90_package.py`)**: Run `--check` on all active stage scripts, repack EROFS images + assemble the recovery ZIP via `stage90_package.py`.

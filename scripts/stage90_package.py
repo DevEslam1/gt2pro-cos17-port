@@ -44,7 +44,7 @@ BACKUP_VB = ROM / "kernels/wild-510/device_backup/vendor_boot_a.img"  # stage20
 OUT = ROM / "v2/40_out"
 OUT_IMGS = OUT / "images"
 INSTALLER = ROM / "work/out"
-ZIP = ROM / "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.1.zip"
+ZIP = ROM / "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip"
 
 MKFS = ROM / "tools/bin/mkfs.erofs"
 FSCK = ROM / "tools/bin/fsck.erofs"
@@ -88,6 +88,14 @@ LOGICAL_PARTS = [
 
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def md5_file(path: Path) -> str:
+    h = hashlib.md5()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
@@ -198,6 +206,7 @@ def assemble_zip() -> Path:
     if tmp.exists():
         tmp.unlink()
     zstd_bin = shutil.which("zstd")
+    md5_lines: list[str] = []
     with tempfile.TemporaryDirectory(prefix="zip_zst_") as zst_td:
         zst_dir = Path(zst_td)
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED,
@@ -214,10 +223,13 @@ def assemble_zip() -> Path:
                 if zstd_bin:
                     zst_path = zst_dir / f"{img_name}.zst"
                     run([zstd_bin, "-T0", "-19", "-q", "-f", str(src_img), "-o", str(zst_path)])
+                    md5_lines.append(f"{md5_file(zst_path)}  images/{img_name}.zst\n")
                     zf.write(zst_path, f"images/{img_name}.zst", compress_type=zipfile.ZIP_STORED)
                     zst_path.unlink()
                 else:
+                    md5_lines.append(f"{md5_file(src_img)}  images/{img_name}\n")
                     zf.write(src_img, f"images/{img_name}", compress_type=zipfile.ZIP_STORED)
+            zf.writestr("MD5SUMS", "".join(md5_lines))
     os.replace(tmp, ZIP)
     with zipfile.ZipFile(ZIP) as zf:
         bad = zf.testzip()
