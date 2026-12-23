@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python scripts
+        run: python3 -m py_compile scripts/*.py
+      - name: Validate STATE.json
+        run: python3 -c "import json; d=json.load(open('STATE.json', encoding='utf-8')); assert 'stages' in d and 'decisions' in d; print('STATE.json OK:', len(d['stages']), 'stages')"
+      - name: Syntax-check shell daemons
+        run: sh -n 50_patches/bake_src/gt2pro_charge_limit.sh && sh -n 50_patches/bake_src/gt2pro_display_color.sh

@@ -12,7 +12,7 @@
 - `v2/00_inputs/` & `v2/10_donor/` & `v2/20_target/`: Source donor & stock images (`stage00_inputs.py`).
 - `v2/30_tree/`: Unpacked writable partition trees (`my_product`, `my_stock`, `my_region`, `my_manifest`, `my_carrier`, `odm`, `product`, `system_ext`, `vendor`).
 - `v2/50_patches/`: Patch artifacts, backups (`*.pre*`, `*.orig`), native source (`bake_src/`), patched `system.img`, `dtbo.img`, `vendor_dlkm.img`.
-- `v2/scripts/`: Reproducible, idempotent Python stage scripts (`stage00` -> `stage120`), most supporting `--check`.
+- `scripts/`: Reproducible, idempotent Python stage scripts (`stage00` -> `stage129`), most supporting `--check`.
 - `v2/40_out/images/`: Final EROFS (`-d2 -zlz4hc,12`) + physical images for `fastbootd` / recovery zip (`stage90_package.py`).
 
 ---
@@ -22,8 +22,8 @@
 ### 1. Boot, Kernel & Vendor Modules (`stage20_boot.py`)
 - **Problem:** Donor `vendor_dlkm` / kernel mismatch breaks boot or modules fail CRC check.
 - **Fix:**
-  - Kept WildCustom v3.3 `boot.img` + stock GT2 `vendor_boot.img` + stock `vendor_dlkm.img` as a CRC-closed set (45,848 symbol imports, 0 unresolved/mismatch).
-  - Deduped `modules.load` in `vendor_dlkm` (`376 -> 373` entries) and enabled `MODULE_FORCE_LOAD=y` in kernel source.
+  - Kept WildCustom v3.4 `boot.img` + stock GT2 `vendor_boot.img` + stock `vendor_dlkm.img` as a CRC-closed set (45,848 symbol imports, 0 unresolved/mismatch).
+  - Deduped `modules.load` in `vendor_dlkm` (`376 -> 373` entries) with `CONFIG_MODULE_FORCE_LOAD` disabled (matching stock GT2).
 
 ### 2. Display, Gamma & VRR (`stage30_display.py`, `v2/docs/DISPLAY_AUDIT.md`)
 - **Problem:** Donor ColorOS 17 carried 144/165/185 Hz refresh tables, wrong `samsung1024` gamma/brightness curves, LTM/AD/HQV/DPP flags, and missing `partial_refresh_ratios` / histogram keys caused a bootloop.
@@ -100,16 +100,27 @@ This was caused by **four** independent bugs interacting across `SystemUI`, `ser
 - **Audio & Performance (`stage80_audio_conn.py`, `stage85_perf.py`, `stage86_vendor.py`):** Restored GT2 `mixer_paths`, vibrator effect lib, thermal levels, codecs, `public.libraries`, and fixed zram selector recursion -> `lz4`.
 - **Region & Fingerprint/Face (`stage40_fingerprint.py`, `stage50_region.py`):** `EUEX_all` region setup + GT2 `216AC` face/live_wallpaper features.
 
+### 10. Stages `121`–`129` Additions
+- **`stage121_systemui_sig_perm.py`:** `services.jar` `AppIdPermissionPolicy.shouldGrantPermissionBySignature` fix for clean-install SystemUI signature permissions.
+- **`stage122_le_audio_lhdc.py`:** LE Audio (BAP/VCP/CSIP/MCP/CCP) + Auracast + LHDC v3/v5 props (spatial audio removed).
+- **`stage123_egypt_carriers.py`:** Orange/Vodafone/Etisalat/WE (`60201`–`60204`) VoLTE/VoWiFi/5G SA/VoNR profiles.
+- **`stage124_charge_limit.py`:** ChargeLimit priv-app + QS tile + daemon driving `chg_up_limit` (80/85/90/Off).
+- **`stage125_display_color.py`:** DisplayColor priv-app + daemon applying SurfaceFlinger 1015 matrix.
+- **`stage126_background_freeze_fix.py`:** Removes donor `hans_restriction_exp` / `startup_strategy_restrict` flags from `my_region`.
+- **`stage127_unlock_features.py`:** Global call recording unlock, `enable_lightfeature_notificationshade=false`, dead CN `aod_not_exp_theme` removal, `motion_sickness`, `add_more_multiapps`, and optional `FLAG_SECURE` bypass (`--skip-flag-secure` to keep intact).
+- **`stage128_ai_unirender_fixes.py`:** Unblocks `com.oplus.aimemory` + `com.oplus.aipaint`, adds `com.oplus.aipaint.function_switch=true`, sets `ro.oplus.sys.unirender.composeuni.enable=0`.
+- **`stage129_camera_155.py`:** Transplants 155 `OplusCamera 7.006.123` (`vc60000`) stack + configs + 14 JNI libs + `product/framework` SDK jars/oat. See `docs/UNLOCKS_AND_CAMERA_155.md`.
+
 ---
 
 ## Rebuilding & Packaging (`stage90_package.py`)
 
 - **Repack specific partitions for `fastbootd`:**
   ```bash
-  python3 v2/scripts/stage90_package.py --skip-zip --parts my_product,system_ext
+  python3 scripts/stage90_package.py --skip-zip --parts my_product,system_ext
   ```
-- **Build compressed flashable Recovery ZIP (`ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip`):**
+- **Build compressed flashable Recovery ZIP (`ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip`):**
   ```bash
-  python3 v2/scripts/stage90_package.py --skip-repack
+  python3 scripts/stage90_package.py --skip-repack
   ```
   *(Compresses all `.img` files with `zstd -T0 -19` as `images/*.img.zst` inside the zip; `META-INF/.../update-binary` uses bundled `bin/android/zstd` to decompress during flashing in OrangeFox/TWRP.)*

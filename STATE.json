@@ -91,7 +91,7 @@
     "background_freeze": "stage126 removes donor hans_restriction_exp + startup_strategy_restrict from my_region feature XML to disable HANS/OGuard freeze gate and restore stock GT2 global startup behavior while keeping stock persist.vendor.enable.hans=true/forwardly_freeze/oguard.enable/pms_app_frozen; no kernel/CIL changes, stage104 mismatched policy hashes kept; see v2/docs/BACKGROUND_FREEZE.md"
   },
   "outputs": {
-    "zip": "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.zip",
+    "zip": "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip",
     "images": "v2/40_out/images",
     "sums": "v2/40_out/SHA256SUMS",
     "fastboot_flasher": "v2/40_out/flash_fastbootd.sh",

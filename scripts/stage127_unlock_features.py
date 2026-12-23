@@ -342,6 +342,8 @@ def main() -> None:
     ap.add_argument("--tree", type=Path, default=TREE_DEFAULT)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--xml-only", action="store_true")
+    ap.add_argument("--skip-flag-secure", action="store_true",
+                    help="Keep Android FLAG_SECURE intact (skip services.jar patch)")
     args = ap.parse_args()
     tree = args.tree.resolve()
 
@@ -351,7 +353,7 @@ def main() -> None:
     patch_my_region_app_features(tree, check_only=args.check)
     patch_my_product_oplus_features(tree, check_only=args.check)
 
-    if not args.xml_only:
+    if not args.xml_only and not args.skip_flag_secure:
         if args.check:
             check_flag_secure()
         else:

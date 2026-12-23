@@ -69,8 +69,8 @@ while true; do
     # Poll fast when plugged in, relax when unplugged to save idle wakeups.
     online=$(cat /sys/class/power_supply/usb/online 2>/dev/null | tr -d ' \r\n')
     if [ "$online" = "1" ]; then
-        sleep 2
+        sleep 5
     else
-        sleep 10
+        sleep 30
     fi
 done

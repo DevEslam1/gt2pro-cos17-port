@@ -48,7 +48,7 @@ while true; do
     case "$enabled" in
         1)
             matrix=$(get_setting "$MATRIX_KEY")
-            if [ "$matrix" != "$LAST" ] || [ "$TICKS" -ge 5 ]; then
+            if [ "$matrix" != "$LAST" ] || [ "$TICKS" -ge 12 ]; then
                 if ! apply_matrix "$matrix"; then
                     matrix="$IDENTITY"
                     apply_matrix "$matrix" || true
@@ -61,7 +61,7 @@ while true; do
             else
                 TICKS=$((TICKS + 1))
             fi
-            sleep 3
+            sleep 5
             ;;
         *)
             if [ "$LAST" != "off" ]; then
@@ -70,7 +70,7 @@ while true; do
                 LAST="off"
             fi
             TICKS=0
-            sleep 10
+            sleep 15
             ;;
     esac
 done
