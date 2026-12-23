@@ -2,7 +2,7 @@
 """Stage 122 — LE Audio + Auracast + LHDC enablement (build.prop only).
 
 The port tree carries the GT2-era Bluetooth props (LE Audio, BAP/VCP/CSIP/
-MCP/CCP profiles, spatial audio, LHDC ring flag) disabled or dropped, while
+MCP/CCP profiles, LHDC ring flag) disabled or dropped, while
 the donor COS17 Bluetooth stack and the locked WildCustom v3.4 kernel already
 include the required support (CONFIG_BT_LE=y and unconditional L2CAP
 ECRED, oplus_bluetooth_common_ext LHDC/LE Audio code). No APK or kernel edit is
@@ -12,7 +12,7 @@ my_product/build.prop
   * LE Audio master switches + over-SPP + white list
   * BAP broadcast assistant/source + unicast client, VCP, CSIP, MCP, CCP
   * persist.vendor.bluetooth.leaudio_mode=ums-cg
-  * spatial audio support + headtracking HOGP + spatializer type/pose predictor
+  * spatial audio removed (unsupported on GT2 Pro odm)
   * LHDC v5/v3 support (kept true) + LHDC_RING (restored from GT2 stock)
 
 system_ext/etc/build.prop
@@ -52,11 +52,6 @@ MY_PRODUCT_PROPS = {
     "persist.vendor.bluetooth.leaudio_mode": "ums-cg",
     "persist.vendor.bluetooth.3rd.lhdcv5.support": "true",
     "persist.vendor.bluetooth.3rd.lhdcv3.support": "true",
-    "persist.bluetooth.spatial_audio_support": "true",
-    "ro.audio.spatializer_headtracking_support_hogp": "true",
-    "ro.audio.spatializer_enabled": "true",
-    "ro.audio.spatializer_type": "oplus",
-    "audio.spatializer.pose_predictor_type": "1",
     "ro.oplus.audio.support.LHDC_RING": "true",
 }
 
@@ -159,7 +154,7 @@ def check() -> None:
 
     print(
         "check OK: LE Audio (BAP broadcast/unicast, VCP, CSIP, MCP, CCP, "
-        "offload, SWB) + Auracast broadcast + spatial audio + LHDC v3/v5/"
+        "offload, SWB) + Auracast broadcast + LHDC v3/v5/"
         "LHDC_RING enabled in my_product + system_ext build.prop; BT audio "
         "HAL libs verified"
     )
@@ -188,7 +183,7 @@ def main() -> None:
     state["stages"]["122_le_audio_lhdc"] = (
         "done (my_product/build.prop: LE Audio white-list/over-SPP + BAP "
         "broadcast assist/source + BAP unicast + VCP/CSIP/MCP/CCP + leaudio_mode=ums-cg "
-        "+ spatial audio/HOGP/spatializer oplus + LHDC v3/v5 + LHDC_RING; "
+        "+ LHDC v3/v5 + LHDC_RING (spatial audio removed); "
         "system_ext/etc/build.prop: aptX Voice/SWB power mgmt + LE Audio offload/"
         "bypass allowlist/dual SWB + a2dp.lhdc; kernel untouched)"
     )

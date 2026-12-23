@@ -34,11 +34,7 @@
 - `persist.vendor.bluetooth.3rd.lhdcv5.support=true`
 - `persist.vendor.bluetooth.3rd.lhdcv3.support=true`
 - `ro.oplus.audio.support.LHDC_RING=true`
-- `persist.bluetooth.spatial_audio_support=true`
-- `ro.audio.spatializer_headtracking_support_hogp=true`
-- `ro.audio.spatializer_enabled=true`
-- `ro.audio.spatializer_type=oplus`
-- `audio.spatializer.pose_predictor_type=1`
+- *(Spatial Audio / headtracking / spatializer properties removed — unsupported on GT2 Pro `odm`.)*
 
 ### `system_ext/etc/build.prop`
 

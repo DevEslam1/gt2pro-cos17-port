@@ -43,7 +43,7 @@ See [docs/PORTING_PLAYBOOK.md](docs/PORTING_PLAYBOOK.md) for full details and tr
    - `stage118_region_cn_cleanup.py`, `stage119_adreno730_uv.py` (EU `my_region` cleanup + Adreno 730 Step-1 GPU undervolt)
    - `stage120_wifi_and_audio_fix.py` (`stage88 --ini-only` Wi-Fi `WCNSS_qcom_cfg.ini` stall/DTIM/TWT/RuntimePM tuning + `#OplusVersion=2099123103` persist refresh; pass-through `libaudiox_dolby_bridge.so` + stock `multimedia_dolby_dax_default.xml` with `volume-leveler` disabled to stop low-volume auto-ramping)
    - `stage121_systemui_sig_perm.py` (`services.jar` signature-permission fix for clean-install SystemUI crash)
-   - `stage122_le_audio_lhdc.py` (LE Audio BAP/VCP/CSIP/MCP/CCP + Auracast broadcast + spatial audio + LHDC v3/v5 props; locked kernel untouched; [docs](docs/LE_AUDIO_LHDC.md))
+   - `stage122_le_audio_lhdc.py` (LE Audio BAP/VCP/CSIP/MCP/CCP + Auracast broadcast + LHDC v3/v5 props; spatial audio removed; locked kernel untouched; [docs](docs/LE_AUDIO_LHDC.md))
    - `stage123_egypt_carriers.py` (Orange/Vodafone/Etisalat/WE VoLTE/VoWiFi/5G SA/VoNR/IMS carrierReady profiles, main Egypt blocks, APN verification; [docs](docs/EGYPT_CARRIERS.md))
    - `stage124_charge_limit.py` (ChargeLimit priv-app + Quick Tile + notification + root shell daemon driving kernel `chg_up_limit` for 80/85/90% stop/resume; [docs](docs/CHARGE_LIMIT.md))
    - `stage125_display_color.py` (DisplayColor priv-app + root shell daemon applying a compositor color matrix via SurfaceFlinger 1015: RGB gain, gamma, saturation, color temperature; kernel/stage97 Direct Backlight untouched; [docs](docs/DISPLAY_COLOR.md))
