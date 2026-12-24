@@ -8,7 +8,7 @@
 ENABLED_KEY="gt2pro_color_enabled"
 MATRIX_KEY="gt2pro_color_matrix"
 IDENTITY="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"
-LAST=""
+LAST="off"
 export PATH="/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:$PATH"
 
 log_msg() {
