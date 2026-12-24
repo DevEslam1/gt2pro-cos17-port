@@ -23,7 +23,7 @@
     "60_charging": "done (thermal cliffs smoothed ~500mA steps; smart/AI charge default OFF; speed_charge_mode enabled; dtbo warm-limit patch restored+AVB verified; v2/scripts/stage60_charging.py, v2/docs/CHARGING_AUDIT.md)",
     "70_camera": "done (GT2 OplusCamera 5.020.849, GT2 camera libs/configs, donor camera APEXes removed)",
     "80_audio_conn": "done (mixer_paths vendor sku + vibrator effect lib restored to GT2 stock; Type-C fix/NFC/GPS/BT/telephony verified stock-consistent; v2/docs/REMAINING_AUDIT.md)",
-    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip, 6,501,982,132 B)",
+    "90_package": "built (ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip, 6,501,982,411 B)",
     "65_extras": "done (ro.oplus.key.actionbutton removed -> Plus-Key settings hidden; dynamic HAL extra removed; sensors.ssc.so(32)+oplus_sensor_ssr restored to GT2 stock; v2/scripts/stage65_extras.py)",
     "85_perf": "done (zram selector recursion fixed -> lz4 fallback; disable_backpressure=1 restored; skiagl + predict_hwc=0 kept; v2/docs/PERFORMANCE_AUDIT.md)",
     "86_vendor": "done (thermallevel/codecs/public.libraries restored to GT2 stock; proven NE2210-derived HAL stack kept; 0 GT2 files missing; v2/docs/VENDOR_AUDIT.md)",
@@ -68,8 +68,7 @@
     "128_ai_unirender_fixes": "done (my_stock app_v2.xml unblocked com.oplus.aimemory and com.oplus.aipaint; added com.oplus.aipaint.function_switch=true; my_product build.prop set ro.oplus.sys.unirender.composeuni.enable=0)",
     "129_camera_155": "done (transplanted 155 OplusCamera 7.006.123 APK/prof/oat + configs + 14 lib64 JNI libs + product/framework SDK jars/oat; backup v2/50_patches/pre129_camera)",
     "130_weather2_privapp": "done (moved my_stock/del-app/OppoWeather2 -> my_stock/priv-app/OppoWeather2 + privapp-permissions-com.coloros.weather2.xml granting com.oplus.permission.safe.ASSISTANT for Pantanal weather widget/seedling IPC; updated my_stock fs_config/file_contexts)",
-    "131_usb_audio_deep_buffer": "done (vendor/etc/usb_audio_policy_configuration.xml usb_device output set flags=AUDIO_OUTPUT_FLAG_DEEP_BUFFER + PCM_24_BIT_PACKED 48/96kHz + PCM_16_BIT 48kHz fallback; fixes AudioFlinger error -38; live-verified S24_3LE 96kHz 0 underruns)",
-    "132_qs_width_overlay": "done (static RRO product/overlay/Gt2QsWidthOverlay targeting com.android.systemui priority=900 package-id=0x81; tightens qs_panel_max_margin_horizontal 48->16dp, min 18->14dp, header_side_padding 24->16dp, shade_content_margin 16->12dp, overlay_qs_layout_horizontal_padding 16->12dp)"
+    "131_usb_audio_deep_buffer": "done (vendor/etc/usb_audio_policy_configuration.xml usb_device output set flags=AUDIO_OUTPUT_FLAG_DEEP_BUFFER + PCM_24_BIT_PACKED 48/96kHz + PCM_16_BIT 48kHz fallback; fixes AudioFlinger error -38; live-verified S24_3LE 96kHz 0 underruns)"
   },
   "deleted_lockscreen_aod_patches": [
     "fix_p1_lockscreen_aod_region.py",
