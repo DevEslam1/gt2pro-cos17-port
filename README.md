@@ -10,7 +10,7 @@ Reproducible patch pipeline, audit documentation, native sources (`50_patches/ba
 
 | Path | Purpose |
 |------|---------|
-| `scripts/stage00_*.py` .. `stage130_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
+| `scripts/stage00_*.py` .. `stage131_*.py` | Ordered, idempotent patch & verification (`--check`) scripts |
 | `scripts/erofs_util.py` | Shared EROFS extract / inspect helper |
 | `50_patches/bake_src/` | Native C/Java sources (`dolby_bridge`, `dolby_service_bridge`, `dual_flash`, `ota_stub`, `gt2pro_runtime.sh`, `gt2pro_flashd`, `gt2pro_charge_limit.sh`, `charge_limit/`, `gt2pro_display_color.sh`, `display_color/`, `oplus_carrier_config.xml`) |
 | `docs/` | Root-cause audits (`DISPLAY_AUDIT.md`, `CHARGING_AUDIT.md`, `GAME_HAL_V2.md`, `FINGERPRINT_HBM_FIX.md`, `LE_AUDIO_LHDC.md`, `EGYPT_CARRIERS.md`, `CHARGE_LIMIT.md`, `DISPLAY_COLOR.md`, `BACKGROUND_FREEZE.md`, `KERNEL.md`, `PORTING_PLAYBOOK.md`, etc.) |
@@ -32,7 +32,7 @@ See [docs/PORTING_PLAYBOOK.md](docs/PORTING_PLAYBOOK.md) for full details and tr
    - Fingerprint overlays & Apollo direct backlight (`stage95`, `stage97`)
    - ScreenLayout `0x22` clamp, native Dual Flash + Circle to Search (`stage98`, `stage99`)
    - Native Dolby bridge + service bridge + OTA Port card (`stage100`, `stage101`, `stage102`)
-4. **HAL V2, Thermal, Vibrator, DPI 480, Charging, UV, Wi-Fi, Audio & New Features (`stage103` → `stage130`)**:
+4. **HAL V2, Thermal, Vibrator, DPI 480, Charging, UV, Wi-Fi, Audio & New Features (`stage103` → `stage131`)**:
    - `stage103_game_hal_v2.py` → `stage104_bootfix.py` → `stage106_vndk_shadow_bootfix.py` → `stage109_a17_inplace_soname.py` *(supersedes 105/107/108)*
    - `stage110_gtmode_privapp.py`, `stage112_gt_thermal_and_zram_lz4.py`
    - `stage111_hyperchg_config.py` (`charging_hyper_mode_config.txt` + `single_charging_hyper_mode_config.txt` with `SINGLE_HYPER_SUPPORT:=65` for 65W `isSupportSpeedCharge=1`, paired with `com.oplus.battery.speed_charge_mode` in `stage60_charging.py`)
@@ -52,4 +52,5 @@ See [docs/PORTING_PLAYBOOK.md](docs/PORTING_PLAYBOOK.md) for full details and tr
    - `stage128_ai_unirender_fixes.py` (unblocks `com.oplus.aimemory` + `com.oplus.aipaint` in `my_stock/etc/config/app_v2.xml`, adds `com.oplus.aipaint.function_switch=true`, and sets `ro.oplus.sys.unirender.composeuni.enable=0`)
    - `stage129_camera_155.py` (transplants 155 `OplusCamera` 7.006.123 / vc60000 APK/prof/oat + configs + 14 JNI libs + `product/framework` SDK jars/oat; [docs](docs/UNLOCKS_AND_CAMERA_155.md))
    - `stage130_weather2_privapp.py` (promotes `my_stock/del-app/OppoWeather2` -> `my_stock/priv-app/OppoWeather2` + `privapp-permissions-com.coloros.weather2.xml` for `com.oplus.permission.safe.ASSISTANT`)
+   - `stage131_usb_audio_deep_buffer.py` (adds `AUDIO_OUTPUT_FLAG_DEEP_BUFFER` + `PCM_24_BIT_PACKED` 48/96 kHz + `PCM_16_BIT` 48 kHz fallback to `vendor/etc/usb_audio_policy_configuration.xml`; fixes USB-C headset error `-38`)
 5. **Verify & Package (`--check` + `stage90_package.py`)**: Run `--check` on all active stage scripts, repack EROFS images + assemble the recovery ZIP via `stage90_package.py`.
