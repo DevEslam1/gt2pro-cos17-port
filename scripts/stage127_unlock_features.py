@@ -11,8 +11,8 @@ Changes applied:
    `com.android.phone.no_display_record`,
    `com.oplus.soundrecorder.no_display_record`).
 2. Full SpotLight / Liquid Glass notification shade (`my_stock/etc/extension/com.oplus.app-features.xml`):
-   Flips `com.oplus.systemui.enable_lightfeature_notificationshade`
-   `boolean:true` -> `boolean:false`.
+   Ensures `com.oplus.systemui.enable_lightfeature_notificationshade` stays
+   `boolean:true` (on ColorOS 17 201, `true` enables the edge light/reflection).
 3. Remove dead CN AOD flag (`my_region/etc/extension/com.oplus.app-features.xml`):
    Removes `com.android.systemui.aod_not_exp_theme`. Protected CN framework
    traps (deepthinker, phone/incallui/telecom.region_cn, usb_service_for_cta,
@@ -137,20 +137,20 @@ def patch_lightfeature_shade(tree: Path, check_only: bool) -> bool:
     target_true = f'<app_feature name="{LIGHTFEATURE_NAME}" args="boolean:true"/>'
     target_false = f'<app_feature name="{LIGHTFEATURE_NAME}" args="boolean:false"/>'
     if check_only:
-        if target_true in text or target_false not in text:
-            raise SystemExit(f"{LIGHTFEATURE_NAME} is not boolean:false in {MY_STOCK_APP_FEAT_REL}")
+        if target_false in text or target_true not in text:
+            raise SystemExit(f"{LIGHTFEATURE_NAME} is not boolean:true in {MY_STOCK_APP_FEAT_REL}")
         ET.fromstring(text)
-        print(f"  [OK] {LIGHTFEATURE_NAME}=false")
+        print(f"  [OK] {LIGHTFEATURE_NAME}=true")
         return False
-    if target_true in text:
-        new_text = text.replace(target_true, target_false, 1)
+    if target_false in text:
+        new_text = text.replace(target_false, target_true, 1)
         ET.fromstring(new_text)
         p.write_text(new_text, encoding="utf-8", newline="\n")
-        print(f"  [DONE] {LIGHTFEATURE_NAME}: true -> false")
+        print(f"  [DONE] {LIGHTFEATURE_NAME}: false -> true")
         return True
-    if target_false in text:
+    if target_true in text:
         ET.fromstring(text)
-        print(f"  [SKIP] {LIGHTFEATURE_NAME} already false")
+        print(f"  [SKIP] {LIGHTFEATURE_NAME} already true")
         return False
     raise SystemExit(f"{LIGHTFEATURE_NAME} not found in {MY_STOCK_APP_FEAT_REL}")
 
@@ -368,7 +368,7 @@ def main() -> None:
     state = json.loads(state_path.read_text(encoding="utf-8"))
     state["stages"]["127_unlock_features"] = (
         "done (global call recording unlocked across all 99 country XMLs; "
-        "enable_lightfeature_notificationshade=false for full SpotLight/Liquid Glass shade; "
+        "enable_lightfeature_notificationshade=true for SpotLight/Liquid Glass edge reflection; "
         "removed dead CN aod_not_exp_theme from my_region; "
         "added oplus.hardware.display.motion_sickness and oplus.software.multiapp.add_more_multiapps "
         "to my_product; services.jar classes4.dex WindowState.isSecureLocked -> return false "
