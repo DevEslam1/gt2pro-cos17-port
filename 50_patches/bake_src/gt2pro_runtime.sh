@@ -125,3 +125,10 @@ fi
 # Dolby effect center & native DAX 3.6 bridge
 am startservice -n com.oplus.audio.effectcenter/.service.AudioxService >/dev/null 2>&1 || true
 am startservice --user 0 -n com.gt2pro.dolbybridge/.DolbyBridgeService >/dev/null 2>&1 || true
+
+# One-time AOT speed compilation for OplusCamera (replaces KSU module service.sh)
+CAM_STAMP="$STATE_DIR/cam_speed_ver"
+CAM_VER=$(dumpsys package com.oplus.camera 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n 1)
+if [ -n "$CAM_VER" ] && [ "$(cat "$CAM_STAMP" 2>/dev/null)" != "$CAM_VER" ]; then
+    (cmd package compile -m speed com.oplus.camera >/dev/null 2>&1 && printf '%s\n' "$CAM_VER" > "$CAM_STAMP") &
+fi

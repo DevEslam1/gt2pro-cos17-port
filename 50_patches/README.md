@@ -109,7 +109,7 @@ This was caused by **four** independent bugs interacting across `SystemUI`, `ser
 - **`stage126_background_freeze_fix.py`:** Removes donor `hans_restriction_exp` / `startup_strategy_restrict` flags from `my_region`.
 - **`stage127_unlock_features.py`:** Global call recording unlock, `enable_lightfeature_notificationshade=false`, dead CN `aod_not_exp_theme` removal, `motion_sickness`, `add_more_multiapps`, and optional `FLAG_SECURE` bypass (`--skip-flag-secure` to keep intact).
 - **`stage128_ai_unirender_fixes.py`:** Unblocks `com.oplus.aimemory` + `com.oplus.aipaint`, adds `com.oplus.aipaint.function_switch=true`, sets `ro.oplus.sys.unirender.composeuni.enable=0`.
-- **`stage129_camera_155.py`:** Transplants 155 `OplusCamera 7.006.123` (`vc60000`) stack + configs + 14 JNI libs + `product/framework` SDK jars/oat. See `docs/UNLOCKS_AND_CAMERA_155.md`.
+- **`stage129_camera_1702.py`:** Integrates ColorOS 17.0.2 `OplusCamera 7.012.379` (`vc60000`) APK + 5 `odm/lib64/` libs (`libImplicitWatermark`, `libai_perception_scene_detect`, `libaisd`, `libaisd_fullfov`, `libmsnativefilter`) + `my_product/lib64/libMsEffectSdk.so` (fixes black Meishe filters natively). See `docs/CAMERA_1702.md`.
 
 ---
 
