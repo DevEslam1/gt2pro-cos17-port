@@ -21,18 +21,17 @@
         </div>
         <div class="brand-text">
           <h1 class="app-title" dir="ltr">GT2 Pro ColorOS Port Builder</h1>
-          <p class="app-subtitle">أداة بناء بورت ColorOS 17 لجهاز Realme GT2 Pro (SM8450)</p>
+          <p class="app-subtitle">بناء بورت ColorOS 17 لجهاز Realme GT2 Pro (SM8450)</p>
         </div>
       </div>
 
       <div class="header-meta">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnSaveProfile" title="حفظ المسارات والإعدادات الحالية كبروفايل افتراضي">
+          <span>💾 حفظ البروفايل</span>
+        </button>
+
         <div class="meta-badge disk-badge" id="diskBadge" title="المساحة المتاحة على قرص العمل">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
-            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
-          </svg>
-          <span class="badge-label">المساحة الحرة:</span>
+          <span class="badge-label">الحرة:</span>
           <strong id="diskFreeText" dir="ltr">-- GB</strong>
         </div>
 
@@ -43,489 +42,462 @@
       </div>
     </header>
 
-    <!-- Top Readiness Strip / 3-Tab Diagnostic Card -->
-    <section class="card diagnostics-card" id="diagnosticsCard">
-      <div class="card-header">
-        <div class="card-title-group">
-          <span class="card-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
-            </svg>
-          </span>
-          <div>
-            <h2>جاهزية البيئة والملفات <span class="en-tag" dir="ltr">Readiness &amp; Diagnostics</span></h2>
-            <p class="card-desc">فحص تلقائي للأدوات، الباتشات، والبارتشنات المعدّلة الجاهزة لتحديد الحاجة لروم الستوك</p>
-          </div>
-        </div>
+    <!-- Primary 4-Workspace Navigation Bar -->
+    <nav class="workspace-nav" role="tablist" aria-label="الأقسام الرئيسية">
+      <button type="button" class="nav-tab active" data-view="build" id="navBtnBuild">
+        <span>🏗️ البناء السريع</span>
+        <span class="nav-sub" dir="ltr">Build</span>
+      </button>
+      <button type="button" class="nav-tab" data-view="readiness" id="navBtnReadiness">
+        <span>🛡️ الفحص والأمان</span>
+        <span class="nav-sub" dir="ltr">Guard &amp; Base Pack</span>
+      </button>
+      <button type="button" class="nav-tab" data-view="device" id="navBtnDevice">
+        <span>📱 الموبايل والفلاش</span>
+        <span class="nav-sub" dir="ltr">Flash &amp; Health</span>
+      </button>
+      <button type="button" class="nav-tab" data-view="console" id="navBtnConsole">
+        <span>💻 السجل المباشر</span>
+        <span class="nav-sub" dir="ltr">Console</span>
+      </button>
+    </nav>
 
-        <div class="diag-header-actions">
+    <!-- ==================== VIEW 1: BUILD (Clean Default) ==================== -->
+    <div class="view-panel" id="viewBuild">
+      <!-- Compact 1-line Readiness Strip -->
+      <div class="quick-strip" id="quickStrip">
+        <div class="quick-strip-main">
           <span class="inspect-badge pending" id="inspectStatusBadge">جارٍ الفحص...</span>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnSaveProfile" title="حفظ المسارات والإعدادات الحالية كبروفايل افتراضي">
-            <span>💾 حفظ البروفايل</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnInspect">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10"></polyline>
-              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-            </svg>
-            <span>إعادة الفحص / Inspect</span>
-          </button>
+          <span class="quick-strip-text" id="quickStripText">جارٍ التحقق من الجاهزية...</span>
+        </div>
+        <div class="quick-strip-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnJumpReadiness">عرض التفاصيل</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnInspect">إعادة الفحص</button>
         </div>
       </div>
 
-      <div class="card-body">
-        <!-- Dynamic Stock Requirement Banner -->
-        <div class="stock-status-banner stock-banner-neutral" id="stockStatusBanner">
-          <span class="stock-banner-icon" id="stockBannerIcon">ℹ</span>
-          <span id="stockBannerText">جارٍ فحص البارتشنات المعدّلة الجاهزة...</span>
+      <main class="dashboard-grid">
+        <!-- Right Column: Essential Inputs + Collapsible Advanced Drawer -->
+        <div class="col-primary">
+          <section class="card" id="inputsCard">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">📂</span>
+                <div>
+                  <h2>مدخلات البورت <span class="en-tag" dir="ltr">Quick Inputs</span></h2>
+                  <p class="card-desc">اختار نسخة الدونر الجديدة بس — باقي الإعدادات محفوظة في البروفايل</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body">
+              <div class="form-grid">
+                <!-- Essential 1: Donor OTA -->
+                <div class="field-group">
+                  <label for="donorPath">
+                    <span class="label-main">نسخة الدونر <span class="en-sub" dir="ltr">Donor OTA (.zip / Dir)</span></span>
+                    <span class="inline-badge badge-neutral" id="donorInfoBadge" dir="ltr">--</span>
+                  </label>
+                  <div class="input-with-btn">
+                    <input type="text" id="donorPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/inputs/donor/op16 17.0.2.zip" autocomplete="off" spellcheck="false">
+                    <button type="button" class="btn btn-browse" data-target="donorPath" data-mode="any">استعراض</button>
+                  </div>
+                </div>
+
+                <!-- Essential 2: Output ZIP -->
+                <div class="field-group">
+                  <label for="outputZip">
+                    <span class="label-main">ملف البورت النهائي <span class="en-sub" dir="ltr">Output ZIP</span></span>
+                  </label>
+                  <div class="input-with-btn">
+                    <input type="text" id="outputZip" dir="ltr" placeholder="/run/media/eslam/Data/ColorOS17_RMX3301_GT2Pro_Port.zip" autocomplete="off" spellcheck="false">
+                    <button type="button" class="btn btn-browse" data-target="outputZip" data-mode="save_zip">استعراض</button>
+                  </div>
+                </div>
+
+                <!-- Collapsible Drawer 1: Kernel, Recovery, Addons, Camera, Stock, Paths -->
+                <details class="adv-drawer" id="advPathsDrawer">
+                  <summary class="adv-summary">
+                    <span>⚙️ الكيرنال، الريكافري، الإضافات، والكاميرا <span class="en-sub" dir="ltr">Kernel · Recovery · ColorLab · PUI · Camera · Stock</span></span>
+                    <span class="adv-pill">محفوظة في البروفايل</span>
+                  </summary>
+                  <div class="adv-body form-grid">
+                    <!-- Custom Kernel -->
+                    <div class="field-group">
+                      <label for="kernelPath">
+                        <span class="label-main">الكيرنال <span class="en-sub" dir="ltr">Custom Kernel (.img/.zip)</span></span>
+                        <span class="inline-badge badge-neutral" id="kernelInfoBadge" dir="ltr">--</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="kernelPath" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="kernelPath" data-mode="any">استعراض</button>
+                      </div>
+                    </div>
+
+                    <!-- Recovery -->
+                    <div class="field-group">
+                      <label for="recoveryPath">
+                        <span class="label-main">الريكافري <span class="en-sub" dir="ltr">Recovery (.img/.zip)</span></span>
+                        <span class="inline-badge badge-neutral" id="recoveryInfoBadge" dir="ltr">--</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="recoveryPath" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="recoveryPath" data-mode="any">استعراض</button>
+                      </div>
+                    </div>
+
+                    <!-- ColorLab -->
+                    <div class="field-group">
+                      <label for="colorlabPath">
+                        <span class="label-main">تطبيق ColorLab <span class="en-sub" dir="ltr">ColorLab (.apk)</span></span>
+                        <span class="inline-badge badge-neutral" id="colorlabInfoBadge" dir="ltr">--</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="colorlabPath" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="colorlabPath" data-mode="any">استعراض</button>
+                      </div>
+                      <div class="github-fetch-row">
+                        <input type="text" id="colorlabRepo" class="repo-input" dir="ltr" value="thesajidalam/coloroslab" placeholder="owner/repo" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-github btn-sm" id="btnFetchColorlab" data-gh-target="colorlab">سحب من GitHub</button>
+                      </div>
+                    </div>
+
+                    <!-- PUI Installer -->
+                    <div class="field-group">
+                      <label for="puiInstallerPath">
+                        <span class="label-main">مثبّت الحزم PUI <span class="en-sub" dir="ltr">PUI Installer (.zip/.apk)</span></span>
+                        <span class="inline-badge badge-neutral" id="puiInstallerInfoBadge" dir="ltr">--</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="puiInstallerPath" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="puiInstallerPath" data-mode="any">استعراض</button>
+                      </div>
+                      <div class="github-fetch-row">
+                        <input type="text" id="puiInstallerRepo" class="repo-input" dir="ltr" value="sakurakingfifth-debug/PUIInstaller" placeholder="owner/repo" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-github btn-sm" id="btnFetchPuiInstaller" data-gh-target="pui_installer">سحب من GitHub</button>
+                      </div>
+                    </div>
+
+                    <!-- Camera Libs -->
+                    <div class="field-group">
+                      <label for="cameraLibsZip">
+                        <span class="label-main">مكتبات الكاميرا الآمنة <span class="en-sub" dir="ltr">Camera Algo Libs (.zip)</span></span>
+                        <span class="inline-badge badge-neutral" id="cameraLibsInfoBadge" dir="ltr">--</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="cameraLibsZip" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="cameraLibsZip" data-mode="any">استعراض</button>
+                      </div>
+                    </div>
+
+                    <!-- Optional Camera APK -->
+                    <div class="field-group">
+                      <label for="cameraApkPath">
+                        <span class="label-main">APK الكاميرا (اختياري) <span class="en-sub" dir="ltr">Auto from Donor if empty</span></span>
+                        <span class="inline-badge badge-optional" id="cameraApkInfoBadge" dir="ltr">Auto (Donor)</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="cameraApkPath" dir="ltr" placeholder="اختياري — يسحب آخر OplusCamera.apk تلقائيًا من الدونر" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="cameraApkPath" data-mode="any">استعراض</button>
+                      </div>
+                    </div>
+
+                    <!-- Stock ROM (Optional) -->
+                    <div class="field-group stock-field-box" id="stockFieldBox">
+                      <label for="stockPath">
+                        <span class="label-main">روم الستوك (GT2 Pro Stock) <span class="en-sub" dir="ltr">Dir / ZIP</span></span>
+                        <span class="inline-badge badge-optional" id="stockReqBadge">اختياري (Optional)</span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="stockPath" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="stockPath" data-mode="any">استعراض</button>
+                      </div>
+                    </div>
+
+                    <!-- Base Port Reference -->
+                    <div class="field-group">
+                      <label for="basePortPath">
+                        <span class="label-main">مجلد البورت المرجعي <span class="en-sub" dir="ltr">Base Port (v2/)</span></span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="basePortPath" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="basePortPath" data-mode="dir">استعراض</button>
+                      </div>
+                    </div>
+
+                    <!-- Work Dir -->
+                    <div class="field-group">
+                      <label for="workDir">
+                        <span class="label-main">مجلد العمل المؤقت <span class="en-sub" dir="ltr">Work Directory</span></span>
+                      </label>
+                      <div class="input-with-btn">
+                        <input type="text" id="workDir" dir="ltr" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn btn-browse" data-target="workDir" data-mode="dir">استعراض</button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
+                <!-- Collapsible Drawer 2: Patch Options -->
+                <details class="adv-drawer" id="optionsCard">
+                  <summary class="adv-summary">
+                    <span>🎛️ خيارات الباتشات والتخصيص <span class="en-sub" dir="ltr">Patch Options</span></span>
+                    <span class="adv-pill">الإعدادات الموصى بها مفعّلة</span>
+                  </summary>
+                  <div class="adv-body">
+                    <div class="adv-toolbar">
+                      <button type="button" class="btn btn-ghost btn-sm" id="btnResetOptions">استعادة الافتراضي</button>
+                    </div>
+                    <div class="options-grid" id="optionsGrid"></div>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </section>
         </div>
 
-        <!-- 3-Tab Selector -->
-        <div class="diag-tabs" role="tablist" aria-label="أقسام الفحص">
-          <button type="button" class="diag-tab active" role="tab" aria-selected="true" data-tab="tools" id="tabBtnTools">
-            <span>الأدوات <span class="en-sub" dir="ltr">Tools</span></span>
-            <span class="tab-count" id="countTools" dir="ltr">--/9</span>
-          </button>
-          <button type="button" class="diag-tab" role="tab" aria-selected="false" data-tab="patches" id="tabBtnPatches">
-            <span>الباتشات <span class="en-sub" dir="ltr">Patches</span></span>
-            <span class="tab-count" id="countPatches" dir="ltr">--/7</span>
-          </button>
-          <button type="button" class="diag-tab" role="tab" aria-selected="false" data-tab="partitions" id="tabBtnPartitions">
-            <span>البارتشنات المعدّلة الجاهزة <span class="en-sub" dir="ltr">Ready Partitions</span></span>
-            <span class="tab-count" id="countPartitions" dir="ltr">--/11</span>
-          </button>
-        </div>
+        <!-- Left Column: Pipeline & Actions -->
+        <div class="col-secondary">
+          <section class="card" id="pipelineCard">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-icon" aria-hidden="true">🚀</span>
+                <div>
+                  <h2>مسار البناء <span class="en-tag" dir="ltr">Build Pipeline</span></h2>
+                  <p class="card-desc" id="pipelineSubtitle">جاهز لبدء الفحص التجريبي أو بناء البورت الكامل</p>
+                </div>
+              </div>
+              <span class="percent-readout" id="percentReadout" dir="ltr">0%</span>
+            </div>
 
-        <!-- Tab Panels -->
-        <div class="diag-tab-panel" id="panelTools" role="tabpanel">
-          <div class="diag-pills-grid" id="diagToolsGrid">
-            <span class="diag-placeholder">جارٍ فحص الأدوات...</span>
-          </div>
-        </div>
+            <div class="card-body">
+              <div class="action-bar">
+                <button type="button" class="btn btn-secondary" id="btnDryRun">
+                  <span>فحص تجريبي (Dry Run)</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="btnBuild">
+                  <span>بناء البورت (Build Port)</span>
+                </button>
+                <button type="button" class="btn btn-danger" id="btnCancel" disabled>
+                  <span>إيقاف</span>
+                </button>
+              </div>
 
-        <div class="diag-tab-panel hidden" id="panelPatches" role="tabpanel">
-          <div class="diag-pills-grid" id="diagPatchesGrid">
-            <span class="diag-placeholder">جارٍ فحص الباتشات...</span>
-          </div>
-        </div>
+              <div class="progress-block">
+                <div class="progress-track">
+                  <div class="progress-fill" id="progressBarFill" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                  <span id="currentStepLabel">في انتظار التشغيل...</span>
+                  <span id="jobIdLabel" dir="ltr"></span>
+                </div>
+              </div>
 
-        <div class="diag-tab-panel hidden" id="panelPartitions" role="tabpanel">
-          <div class="partitions-grid" id="diagPartitionsGrid">
-            <span class="diag-placeholder">جارٍ فحص البارتشنات المعدّلة...</span>
-          </div>
-        </div>
+              <div class="super-block">
+                <div class="super-header">
+                  <span>مساحة قسم Super</span>
+                  <span id="superText" dir="ltr">0 / 10748 MiB</span>
+                </div>
+                <div class="super-track">
+                  <div class="super-fill" id="superBarFill" style="width: 0%"></div>
+                </div>
+              </div>
 
-        <!-- Inspect Warnings & Summary -->
-        <div class="inspect-summary-row hidden" id="inspectInfoGrid"></div>
-        <div class="inspect-warnings hidden" id="inspectWarnings"></div>
-      </div>
-    </section>
+              <div class="steps-section">
+                <h3 class="sub-heading">مراحل التنفيذ</h3>
+                <ol class="steps-list" id="stepsList"></ol>
+              </div>
 
-    <!-- Power Tools Card: Base Pack / Donor Diff Guard / Flash & Health Check -->
-    <section class="card power-tools-card" id="powerToolsCard">
-      <div class="card-header">
-        <div class="card-title-group">
-          <span class="card-icon" aria-hidden="true">⚡</span>
-          <div>
-            <h2>أدوات البورت السريع <span class="en-tag" dir="ltr">Base Pack · Donor Guard · Flash &amp; Health</span></h2>
-            <p class="card-desc">الاستغناء عن روم الستوك، فحص أمان التحديث قبل التفليش، والتفليش السريع وفحص صحة الروم عبر ADB</p>
-          </div>
-        </div>
-        <div class="diag-tabs power-tabs" role="tablist">
-          <button type="button" class="diag-tab active" data-ptab="basepack" id="ptabBtnBasePack">حزمة الأساس <span class="en-sub" dir="ltr">Base Pack</span></button>
-          <button type="button" class="diag-tab" data-ptab="guard" id="ptabBtnGuard">فحص الدونر <span class="en-sub" dir="ltr">Donor Guard</span></button>
-          <button type="button" class="diag-tab" data-ptab="flash" id="ptabBtnFlash">فلاش وفحص <span class="en-sub" dir="ltr">Flash &amp; Health</span></button>
-        </div>
-      </div>
+              <div class="preflight-section">
+                <div class="sub-heading-row">
+                  <h3 class="sub-heading">فحوصات السلامة</h3>
+                  <span class="preflight-summary" id="preflightSummary" dir="ltr">0/6</span>
+                </div>
+                <div class="preflight-grid" id="preflightGrid"></div>
+              </div>
 
-      <div class="card-body">
-        <!-- Tab 1: Standalone Base Pack -->
-        <div class="power-panel" id="panelBasePack">
-          <div class="power-row">
-            <div class="power-info" id="basePackSummary">جارٍ فحص حزمة الأساس <code dir="ltr">gt2pro_base_pack.tar.zst</code>...</div>
+              <div class="result-banner hidden" id="resultBanner">
+                <div class="result-icon" id="resultIcon">✓</div>
+                <div class="result-content">
+                  <strong id="resultTitle">تم بناء البورت بنجاح</strong>
+                  <div class="result-path" id="resultPath" dir="ltr"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- ==================== VIEW 2: READINESS, BASE PACK & DONOR GUARD ==================== -->
+    <div class="view-panel hidden" id="viewReadiness">
+      <div class="stack-layout">
+        <!-- Base Pack Card -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-icon" aria-hidden="true">📦</span>
+              <div>
+                <h2>حزمة الأساس المستقلة <span class="en-tag" dir="ltr">GT2Pro Base Pack</span></h2>
+                <p class="card-desc">تجمع ملفات GT 2 Pro الثابتة مرة واحدة للاستغناء عن روم الستوك</p>
+              </div>
+            </div>
             <div class="power-actions">
               <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBasePack">تحديث الحالة</button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBuildBasePack">بناء / تحديث Base Pack</button>
             </div>
           </div>
-        </div>
+          <div class="card-body">
+            <div class="power-info" id="basePackSummary">جارٍ فحص حزمة الأساس <code dir="ltr">gt2pro_base_pack.tar.zst</code>...</div>
+          </div>
+        </section>
 
-        <!-- Tab 2: Donor Diff & Preflight Guard -->
-        <div class="power-panel hidden" id="panelGuard">
-          <div class="power-row">
-            <div class="power-info" id="guardSummaryText">افحص شجرة البورت (بصمة SystemUI، بلوتوث BAP، LTPO، كاميرا 17.0.2، وباتش stage92) قبل التجميع أو الفلاش.</div>
-            <div class="power-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="btnRunGuard">تشغيل فحص الأمان (9 بوابات)</button>
+        <!-- Donor Guard Card -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-icon" aria-hidden="true">🛡️</span>
+              <div>
+                <h2>فحص أمان الدونر <span class="en-tag" dir="ltr">Donor Diff &amp; Preflight Guard</span></h2>
+                <p class="card-desc">9 بوابات تمنع لوب الـ 96%، كراش SystemUI/Bluetooth، ورعشة الشاشة</p>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnRunGuard">تشغيل فحص الأمان (9 بوابات)</button>
+          </div>
+          <div class="card-body">
+            <div class="power-info" id="guardSummaryText">اضغط تشغيل لفحص شجرة البورت الحالية قبل التجميع أو التفليش.</div>
+            <div class="check-cards-grid" id="guardResultsGrid"></div>
+          </div>
+        </section>
+
+        <!-- Full Diagnostics Card -->
+        <section class="card diagnostics-card" id="diagnosticsCard">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-icon" aria-hidden="true">✅</span>
+              <div>
+                <h2>جاهزية البيئة والملفات <span class="en-tag" dir="ltr">Tools · Patches · Partitions</span></h2>
+                <p class="card-desc">تفاصيل الأدوات، الباتشات، والبارتشنات المعدّلة الجاهزة ومعلومات الدونر</p>
+              </div>
             </div>
           </div>
-          <div class="check-cards-grid" id="guardResultsGrid"></div>
-        </div>
+          <div class="card-body">
+            <div class="stock-status-banner stock-banner-neutral" id="stockStatusBanner">
+              <span class="stock-banner-icon" id="stockBannerIcon">ℹ</span>
+              <span id="stockBannerText">جارٍ فحص البارتشنات المعدّلة الجاهزة...</span>
+            </div>
 
-        <!-- Tab 3: Flash & Live ADB Health Check -->
-        <div class="power-panel hidden" id="panelFlashHealth">
-          <div class="power-row">
-            <div class="power-info" id="deviceStatusText">اضغط تحديث لفحص اتصال الموبايل (ADB / Fastbootd)...</div>
+            <div class="diag-tabs" role="tablist">
+              <button type="button" class="diag-tab active" role="tab" aria-selected="true" data-tab="tools" id="tabBtnTools">
+                <span>الأدوات <span class="en-sub" dir="ltr">Tools</span></span>
+                <span class="tab-count" id="countTools" dir="ltr">--/9</span>
+              </button>
+              <button type="button" class="diag-tab" role="tab" aria-selected="false" data-tab="patches" id="tabBtnPatches">
+                <span>الباتشات <span class="en-sub" dir="ltr">Patches</span></span>
+                <span class="tab-count" id="countPatches" dir="ltr">--/10</span>
+              </button>
+              <button type="button" class="diag-tab" role="tab" aria-selected="false" data-tab="partitions" id="tabBtnPartitions">
+                <span>البارتشنات الجاهزة <span class="en-sub" dir="ltr">Partitions</span></span>
+                <span class="tab-count" id="countPartitions" dir="ltr">--/11</span>
+              </button>
+            </div>
+
+            <div class="diag-tab-panel" id="panelTools" role="tabpanel">
+              <div class="diag-pills-grid" id="diagToolsGrid"><span class="diag-placeholder">جارٍ فحص الأدوات...</span></div>
+            </div>
+            <div class="diag-tab-panel hidden" id="panelPatches" role="tabpanel">
+              <div class="diag-pills-grid" id="diagPatchesGrid"><span class="diag-placeholder">جارٍ فحص الباتشات...</span></div>
+            </div>
+            <div class="diag-tab-panel hidden" id="panelPartitions" role="tabpanel">
+              <div class="partitions-grid" id="diagPartitionsGrid"><span class="diag-placeholder">جارٍ فحص البارتشنات...</span></div>
+            </div>
+
+            <div class="inspect-summary-row hidden" id="inspectInfoGrid"></div>
+            <div class="inspect-warnings hidden" id="inspectWarnings"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: DEVICE FLASH & HEALTH CHECK ==================== -->
+    <div class="view-panel hidden" id="viewDevice">
+      <div class="stack-layout">
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-icon" aria-hidden="true">📱</span>
+              <div>
+                <h2>اتصال الموبايل وفحص الصحة <span class="en-tag" dir="ltr">ADB Health &amp; Post-Flash</span></h2>
+                <p class="card-desc">فحص شامل للروم بعد البوت + تسريع كاميرا 17.0.2 وتثبيت hook تلقائي</p>
+              </div>
+            </div>
             <div class="power-actions">
               <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshDevice">تحديث الاتصال</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnRunPostFlash">تظبيط ما بعد الفلاش (Camera Speed + KSU)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnRunPostFlash">تظبيط ما بعد الفلاش</button>
               <button type="button" class="btn btn-primary btn-sm" id="btnRunHealth">فحص صحة الروم (ADB)</button>
             </div>
           </div>
-          <div class="check-cards-grid" id="healthResultsGrid"></div>
-          <div class="flash-box" id="flashBox">
-            <div class="flash-box-head">
-              <strong>تفليش بارتشنات سريعة (Fastboot / Fastbootd)</strong>
+          <div class="card-body">
+            <div class="power-info" id="deviceStatusText">جارٍ فحص اتصال الموبايل (ADB / Fastbootd)...</div>
+            <div class="check-cards-grid" id="healthResultsGrid"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="card-icon" aria-hidden="true">⚡</span>
+              <div>
+                <h2>تفليش بارتشنات سريعة <span class="en-tag" dir="ltr">Fastboot / Fastbootd Flasher</span></h2>
+                <p class="card-desc">فلش البارتشنات اللي عدلتها بس بدون انتظار تجميع ZIP كامل</p>
+              </div>
+            </div>
+            <div class="power-actions">
               <label class="autoscroll-toggle">
                 <input type="checkbox" id="chkFlashReboot">
                 <span>إعادة تشغيل بعد الفلاش</span>
               </label>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnFlashSelected">تفليش البارتشنات المحددة</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnFlashSelected">تفليش المحدد</button>
             </div>
+          </div>
+          <div class="card-body">
             <div class="flash-parts-grid" id="flashPartitionsGrid">
               <span class="diag-placeholder">اضغط "تحديث الاتصال" لعرض الصور المتاحة للتفليش...</span>
             </div>
           </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 4: FULL-HEIGHT LIVE CONSOLE ==================== -->
+    <div class="view-panel hidden" id="viewConsole">
+      <section class="card console-card console-full" id="consoleCard">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon" aria-hidden="true">💻</span>
+            <div>
+              <h2>سجل البناء المباشر <span class="en-tag" dir="ltr">Live Console</span></h2>
+              <p class="card-desc">
+                <span class="sse-indicator" id="sseIndicator"></span>
+                <span id="sseStatusText">جارٍ الاتصال ببث السجلات...</span>
+              </p>
+            </div>
+          </div>
+          <div class="console-actions">
+            <label class="autoscroll-toggle" title="التمرير التلقائي للأسفل">
+              <input type="checkbox" id="autoScrollCheck" checked>
+              <span>تلقائي</span>
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLogs">نسخ</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnClearLogs">مسح</button>
+          </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Main Dashboard Grid -->
-    <main class="dashboard-grid">
-      <!-- Left / Primary Column -->
-      <div class="col-primary">
-        <!-- 1. Inputs Card -->
-        <section class="card" id="inputsCard">
-          <div class="card-header">
-            <div class="card-title-group">
-              <span class="card-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                </svg>
-              </span>
-              <div>
-                <h2>المدخلات والمسارات <span class="en-tag" dir="ltr">Inputs</span></h2>
-                <p class="card-desc">حدد نسخة الدونر، الكيرنال، الريكافري، ومجلد العمل</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="card-body">
-            <div class="form-grid">
-              <!-- Donor OTA -->
-              <div class="field-group">
-                <label for="donorPath">
-                  <span class="label-main">نسخة الدونر <span class="en-sub" dir="ltr">Donor OTA (.zip / Dir)</span></span>
-                  <span class="inline-badge badge-neutral" id="donorInfoBadge" dir="ltr">--</span>
-                </label>
-                <div class="input-with-btn">
-                  <input type="text" id="donorPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/inputs/donor/op16 17.0.2.zip" autocomplete="off" spellcheck="false">
-                  <button type="button" class="btn btn-browse" data-target="donorPath" data-mode="any">استعراض</button>
-                </div>
-              </div>
-
-              <!-- Custom Kernel & Recovery Row -->
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label for="kernelPath">
-                    <span class="label-main">الكيرنال <span class="en-sub" dir="ltr">Custom Kernel (.img/.zip)</span></span>
-                    <span class="inline-badge badge-neutral" id="kernelInfoBadge" dir="ltr">--</span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="kernelPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="kernelPath" data-mode="any">استعراض</button>
-                  </div>
-                </div>
-
-                <div class="field-group">
-                  <label for="recoveryPath">
-                    <span class="label-main">الريكافري <span class="en-sub" dir="ltr">Recovery (.img/.zip)</span></span>
-                    <span class="inline-badge badge-neutral" id="recoveryInfoBadge" dir="ltr">--</span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="recoveryPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.1_A17_ColorOS-ferrarri.img" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="recoveryPath" data-mode="any">استعراض</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- ColorLab & PUI Installer Row -->
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label for="colorlabPath">
-                    <span class="label-main">تطبيق ColorLab <span class="en-sub" dir="ltr">ColorLab (.apk)</span></span>
-                    <span class="inline-badge badge-neutral" id="colorlabInfoBadge" dir="ltr">--</span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="colorlabPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.2.apk" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="colorlabPath" data-mode="any">استعراض</button>
-                  </div>
-                  <div class="github-fetch-row">
-                    <input type="text" id="colorlabRepo" class="repo-input" dir="ltr" value="thesajidalam/coloroslab" placeholder="owner/repo" autocomplete="off" spellcheck="false" title="مستودع GitHub لـ ColorLab">
-                    <button type="button" class="btn btn-github btn-sm" id="btnFetchColorlab" data-gh-target="colorlab">
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                      </svg>
-                      <span>سحب من GitHub</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="field-group">
-                  <label for="puiInstallerPath">
-                    <span class="label-main">مثبّت الحزم PUI <span class="en-sub" dir="ltr">PUI Installer (.zip/.apk)</span></span>
-                    <span class="inline-badge badge-neutral" id="puiInstallerInfoBadge" dir="ltr">--</span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="puiInstallerPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/inputs/addons/PUIInstaller-3.8.90-magisk.zip" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="puiInstallerPath" data-mode="any">استعراض</button>
-                  </div>
-                  <div class="github-fetch-row">
-                    <input type="text" id="puiInstallerRepo" class="repo-input" dir="ltr" value="sakurakingfifth-debug/PUIInstaller" placeholder="owner/repo" autocomplete="off" spellcheck="false" title="مستودع GitHub لـ PUI Installer">
-                    <button type="button" class="btn btn-github btn-sm" id="btnFetchPuiInstaller" data-gh-target="pui_installer">
-                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                      </svg>
-                      <span>سحب من GitHub</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Camera Libs & Optional Camera APK Row -->
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label for="cameraLibsZip">
-                    <span class="label-main">مكتبات الكاميرا الآمنة <span class="en-sub" dir="ltr">Camera Algo Libs (.zip)</span></span>
-                    <span class="inline-badge badge-neutral" id="cameraLibsInfoBadge" dir="ltr">--</span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="cameraLibsZip" dir="ltr" placeholder="/run/media/eslam/linux/rom/inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="cameraLibsZip" data-mode="any">استعراض</button>
-                  </div>
-                </div>
-
-                <div class="field-group">
-                  <label for="cameraApkPath">
-                    <span class="label-main">APK الكاميرا (اختياري) <span class="en-sub" dir="ltr">Auto from Donor if empty</span></span>
-                    <span class="inline-badge badge-optional" id="cameraApkInfoBadge" dir="ltr">Auto (Donor)</span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="cameraApkPath" dir="ltr" placeholder="اختياري — يسحب آخر OplusCamera.apk تلقائيًا من الدونر" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="cameraApkPath" data-mode="any">استعراض</button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- GT2 Pro Stock ROM (Dynamic Optional/Required) -->
-              <div class="field-group stock-field-box" id="stockFieldBox">
-                <label for="stockPath">
-                  <span class="label-main">روم الستوك (GT2 Pro Stock) <span class="en-sub" dir="ltr">Dir / ZIP</span></span>
-                  <span class="inline-badge badge-optional" id="stockReqBadge">اختياري (Optional)</span>
-                </label>
-                <div class="input-with-btn">
-                  <input type="text" id="stockPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/work/unpacked/gt2" autocomplete="off" spellcheck="false">
-                  <button type="button" class="btn btn-browse" data-target="stockPath" data-mode="any">استعراض</button>
-                </div>
-              </div>
-
-              <!-- Base Port Reference -->
-              <div class="field-group">
-                <label for="basePortPath">
-                  <span class="label-main">مجلد البورت المرجعي <span class="en-sub" dir="ltr">Base Port Reference (v2/)</span></span>
-                </label>
-                <div class="input-with-btn">
-                  <input type="text" id="basePortPath" dir="ltr" placeholder="/run/media/eslam/linux/rom/v2" autocomplete="off" spellcheck="false">
-                  <button type="button" class="btn btn-browse" data-target="basePortPath" data-mode="dir">استعراض</button>
-                </div>
-              </div>
-
-              <!-- Work Dir & Output ZIP -->
-              <div class="field-row-2">
-                <div class="field-group">
-                  <label for="workDir">
-                    <span class="label-main">مجلد العمل <span class="en-sub" dir="ltr">Work Directory</span></span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="workDir" dir="ltr" placeholder="/run/media/eslam/Data/port_builder_work" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="workDir" data-mode="dir">استعراض</button>
-                  </div>
-                </div>
-
-                <div class="field-group">
-                  <label for="outputZip">
-                    <span class="label-main">ملف الـ ZIP النهائي <span class="en-sub" dir="ltr">Output ZIP</span></span>
-                  </label>
-                  <div class="input-with-btn">
-                    <input type="text" id="outputZip" dir="ltr" placeholder="/run/media/eslam/Data/port_builder_work/GT2Pro_ColorOS17_Port.zip" autocomplete="off" spellcheck="false">
-                    <button type="button" class="btn btn-browse" data-target="outputZip" data-mode="save_zip">استعراض</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 2. Patch Options Card -->
-        <section class="card" id="optionsCard">
-          <div class="card-header">
-            <div class="card-title-group">
-              <span class="card-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="4" y1="21" x2="4" y2="14"></line>
-                  <line x1="4" y1="10" x2="4" y2="3"></line>
-                  <line x1="12" y1="21" x2="12" y2="12"></line>
-                  <line x1="12" y1="8" x2="12" y2="3"></line>
-                  <line x1="20" y1="21" x2="20" y2="16"></line>
-                  <line x1="20" y1="12" x2="20" y2="3"></line>
-                  <line x1="1" y1="14" x2="7" y2="14"></line>
-                  <line x1="9" y1="8" x2="15" y2="8"></line>
-                  <line x1="17" y1="16" x2="23" y2="16"></line>
-                </svg>
-              </span>
-              <div>
-                <h2>خيارات الباتشات والتخصيص <span class="en-tag" dir="ltr">Patch Options</span></h2>
-                <p class="card-desc">تحكم في التعديلات الأمنية، الكاميرا، الشاشة، الصوت، وميزات النظام</p>
-              </div>
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnResetOptions" title="استعادة الإعدادات الموصى بها">
-              استعادة الافتراضي
-            </button>
-          </div>
-
-          <div class="card-body">
-            <div class="options-grid" id="optionsGrid">
-              <!-- Rendered dynamically by app.js -->
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <!-- Right / Pipeline & Console Column -->
-      <div class="col-secondary">
-        <!-- 3. Pipeline & Preflight Card -->
-        <section class="card" id="pipelineCard">
-          <div class="card-header">
-            <div class="card-title-group">
-              <span class="card-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                </svg>
-              </span>
-              <div>
-                <h2>مسار البناء وفحوصات السلامة <span class="en-tag" dir="ltr">Pipeline &amp; Preflight</span></h2>
-                <p class="card-desc" id="pipelineSubtitle">جاهز لبدء الفحص التجريبي أو بناء البورت الكامل</p>
-              </div>
-            </div>
-            <span class="percent-readout" id="percentReadout" dir="ltr">0%</span>
-          </div>
-
-          <div class="card-body">
-            <!-- Action Buttons -->
-            <div class="action-bar">
-              <button type="button" class="btn btn-outline-accent" id="btnDryRun">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-                </svg>
-                <span>فحص تجريبي (Dry Run)</span>
-              </button>
-
-              <button type="button" class="btn btn-primary" id="btnBuild">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                </svg>
-                <span>بناء البورت (Build Port)</span>
-              </button>
-
-              <button type="button" class="btn btn-danger" id="btnCancel" disabled>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="6" y="6" width="12" height="12" rx="1"></rect>
-                </svg>
-                <span>إيقاف (Cancel)</span>
-              </button>
-            </div>
-
-            <!-- Overall Progress Bar -->
-            <div class="progress-block">
-              <div class="progress-meta">
-                <span id="currentStepLabel">في انتظار التشغيل...</span>
-                <span class="job-id-tag hidden" id="jobIdTag" dir="ltr"></span>
-              </div>
-              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mainProgressTrack">
-                <div class="progress-fill" id="mainProgressFill" style="width: 0%;"></div>
-              </div>
-            </div>
-
-            <!-- Error / Output Banner -->
-            <div class="banner banner-error hidden" id="buildErrorBanner"></div>
-            <div class="banner banner-success hidden" id="buildSuccessBanner"></div>
-
-            <!-- Super Partition Headroom -->
-            <div class="headroom-box">
-              <div class="headroom-header">
-                <span class="headroom-title">مساحة قسم Super <span class="en-sub" dir="ltr">Super Partition Headroom</span></span>
-                <span class="headroom-values" id="superHeadroomText" dir="ltr">-- / -- MiB</span>
-              </div>
-              <div class="progress-track progress-track-sm">
-                <div class="progress-fill progress-super" id="superProgressFill" style="width: 0%;"></div>
-              </div>
-            </div>
-
-            <!-- Step-by-step List -->
-            <div class="section-subhead">مراحل التنفيذ <span class="en-sub" dir="ltr">Build Steps</span></div>
-            <ol class="steps-list" id="stepsList">
-              <!-- Populated by app.js -->
-            </ol>
-
-            <!-- Preflight Regression Gates -->
-            <div class="section-subhead">
-              <span>بوابات فحص السلامة <span class="en-sub" dir="ltr">Preflight Regression Gates</span></span>
-              <span class="gate-summary-pill" id="preflightCountPill" dir="ltr">0/16</span>
-            </div>
-            <div class="preflight-grid" id="preflightGrid">
-              <!-- Populated by app.js -->
-            </div>
-          </div>
-        </section>
-
-        <!-- 4. Live Console Card -->
-        <section class="card console-card" id="consoleCard">
-          <div class="card-header">
-            <div class="card-title-group">
-              <span class="card-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="4 17 10 11 4 5"></polyline>
-                  <line x1="12" y1="19" x2="20" y2="19"></line>
-                </svg>
-              </span>
-              <div>
-                <h2>سجل البناء المباشر <span class="en-tag" dir="ltr">Live Console</span></h2>
-                <p class="card-desc">
-                  <span class="sse-indicator" id="sseIndicator"></span>
-                  <span id="sseStatusText">جارٍ الاتصال ببث السجلات...</span>
-                </p>
-              </div>
-            </div>
-            <div class="console-actions">
-              <label class="autoscroll-toggle" title="التمرير التلقائي للأسفل">
-                <input type="checkbox" id="autoScrollCheck" checked>
-                <span>تلقائي</span>
-              </label>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnCopyLogs">نسخ</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="btnClearLogs">مسح</button>
-            </div>
-          </div>
-
-          <div class="console-body" id="consoleOutput" dir="ltr" role="log" aria-live="off">
-            <div class="log-line log-muted">[UI] Ready. Auto-inspecting environment &amp; listening for live build logs...</div>
-          </div>
-        </section>
-      </div>
-    </main>
+        <div class="console-body console-body-tall" id="consoleOutput" dir="ltr" role="log" aria-live="off">
+          <div class="log-line log-muted">[UI] Ready. Auto-inspecting environment &amp; listening for live build logs...</div>
+        </div>
+      </section>
+    </div>
   </div>
 
   <!-- Browse File/Folder Picker Modal -->
@@ -540,12 +512,7 @@
       </div>
 
       <div class="modal-toolbar">
-        <button type="button" class="btn btn-ghost btn-sm" id="btnBrowseUp" title="المجلد الأعلى">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="18 15 12 9 6 15"></polyline>
-          </svg>
-          <span>للأعلى</span>
-        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnBrowseUp" title="المجلد الأعلى">للأعلى</button>
         <input type="text" id="browsePathInput" class="browse-path-input" dir="ltr" spellcheck="false" autocomplete="off">
         <button type="button" class="btn btn-secondary btn-sm" id="btnBrowseGo">انتقال</button>
       </div>
@@ -560,9 +527,7 @@
         <input type="search" id="browseFilterInput" class="browse-filter-input" placeholder="تصفية الأسماء...">
       </div>
 
-      <div class="modal-list" id="browseList">
-        <!-- Populated by app.js -->
-      </div>
+      <div class="modal-list" id="browseList"></div>
 
       <div class="modal-footer">
         <div class="selected-preview" dir="ltr" id="browseSelectedPreview">--</div>

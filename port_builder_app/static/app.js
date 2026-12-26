@@ -1323,23 +1323,30 @@
       });
     });
 
-    // Power Tools tabs
-    const ptabMap = {
-      basepack: "panelBasePack",
-      guard: "panelGuard",
-      flash: "panelFlashHealth",
+    // Primary 4-workspace navigation
+    const viewMap = {
+      build: "viewBuild",
+      readiness: "viewReadiness",
+      device: "viewDevice",
+      console: "viewConsole",
     };
-    document.querySelectorAll("[data-ptab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-ptab");
-        document.querySelectorAll("[data-ptab]").forEach((b) => b.classList.toggle("active", b === btn));
-        Object.entries(ptabMap).forEach(([k, pid]) => {
-          const el = $(pid);
-          if (el) el.classList.toggle("hidden", k !== key);
-        });
-        if (key === "flash") refreshDeviceStatus();
+    function switchView(key) {
+      document.querySelectorAll("[data-view]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-view") === key);
       });
+      Object.entries(viewMap).forEach(([k, vid]) => {
+        const el = $(vid);
+        if (el) el.classList.toggle("hidden", k !== key);
+      });
+      if (key === "device") refreshDeviceStatus();
+      if (key === "readiness") refreshBasePackStatus();
+    }
+    document.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.getAttribute("data-view")));
     });
+    if ($("btnJumpReadiness")) {
+      $("btnJumpReadiness").addEventListener("click", () => switchView("readiness"));
+    }
 
     if ($("btnSaveProfile")) $("btnSaveProfile").addEventListener("click", saveUserProfile);
     if ($("btnRefreshBasePack")) $("btnRefreshBasePack").addEventListener("click", refreshBasePackStatus);
@@ -1349,6 +1356,16 @@
     if ($("btnRunHealth")) $("btnRunHealth").addEventListener("click", runDeviceHealthCheck);
     if ($("btnRunPostFlash")) $("btnRunPostFlash").addEventListener("click", runDevicePostFlash);
     if ($("btnFlashSelected")) $("btnFlashSelected").addEventListener("click", flashSelectedPartitions);
+  }
+
+  function syncQuickStrip() {
+    const stripText = $("quickStripText");
+    if (!stripText) return;
+    const t = $("countTools")?.textContent || "--";
+    const p = $("countPatches")?.textContent || "--";
+    const r = $("countPartitions")?.textContent || "--";
+    const stockBanner = $("stockBannerText")?.textContent || "";
+    stripText.textContent = `الأدوات ${t} · الباتشات ${p} · البارتشنات ${r}${stockBanner ? " — " + stockBanner : ""}`;
   }
 
   function renderCheckCards(containerId, checks) {
@@ -1379,17 +1396,17 @@
       if (!data.ok || !data.profile) return;
       const p = data.profile;
       const map = {
-        inputStock: p.stock_path,
-        inputDonor: p.donor_path,
-        inputBasePort: p.base_port_path,
-        inputKernel: p.kernel_path,
-        inputRecovery: p.recovery_path,
-        inputColorlab: p.colorlab_path,
-        inputPuiInstaller: p.pui_installer_path,
-        inputCameraLibs: p.camera_libs_zip,
-        inputCameraApk: p.camera_apk_path,
-        inputWorkDir: p.work_dir,
-        inputOutputZip: p.output_zip,
+        stockPath: p.stock_path,
+        donorPath: p.donor_path,
+        basePortPath: p.base_port_path,
+        kernelPath: p.kernel_path,
+        recoveryPath: p.recovery_path,
+        colorlabPath: p.colorlab_path,
+        puiInstallerPath: p.pui_installer_path,
+        cameraLibsZip: p.camera_libs_zip,
+        cameraApkPath: p.camera_apk_path,
+        workDir: p.work_dir,
+        outputZip: p.output_zip,
       };
       Object.entries(map).forEach(([id, val]) => {
         const el = $(id);
@@ -1400,17 +1417,17 @@
 
   async function saveUserProfile() {
     const payload = {
-      stock_path: ($("inputStock")?.value || "").trim(),
-      donor_path: ($("inputDonor")?.value || "").trim(),
-      base_port_path: ($("inputBasePort")?.value || "").trim(),
-      kernel_path: ($("inputKernel")?.value || "").trim(),
-      recovery_path: ($("inputRecovery")?.value || "").trim(),
-      colorlab_path: ($("inputColorlab")?.value || "").trim(),
-      pui_installer_path: ($("inputPuiInstaller")?.value || "").trim(),
-      camera_libs_zip: ($("inputCameraLibs")?.value || "").trim(),
-      camera_apk_path: ($("inputCameraApk")?.value || "").trim(),
-      work_dir: ($("inputWorkDir")?.value || "").trim(),
-      output_zip: ($("inputOutputZip")?.value || "").trim(),
+      stock_path: ($("stockPath")?.value || "").trim(),
+      donor_path: ($("donorPath")?.value || "").trim(),
+      base_port_path: ($("basePortPath")?.value || "").trim(),
+      kernel_path: ($("kernelPath")?.value || "").trim(),
+      recovery_path: ($("recoveryPath")?.value || "").trim(),
+      colorlab_path: ($("colorlabPath")?.value || "").trim(),
+      pui_installer_path: ($("puiInstallerPath")?.value || "").trim(),
+      camera_libs_zip: ($("cameraLibsZip")?.value || "").trim(),
+      camera_apk_path: ($("cameraApkPath")?.value || "").trim(),
+      work_dir: ($("workDir")?.value || "").trim(),
+      output_zip: ($("outputZip")?.value || "").trim(),
     };
     try {
       const res = await fetch("/api/profile", {
@@ -1478,7 +1495,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          camera_libs_zip: ($("inputCameraLibs")?.value || "").trim() || null,
+          camera_libs_zip: ($("cameraLibsZip")?.value || "").trim() || null,
         }),
       });
       const data = await res.json();
@@ -1601,7 +1618,11 @@
     await loadDefaults();
     await loadUserProfile();
     await runInspect(true);
+    syncQuickStrip();
     refreshBasePackStatus();
+    if ($("btnInspect")) {
+      $("btnInspect").addEventListener("click", () => setTimeout(syncQuickStrip, 800));
+    }
     await pollStatus();
     connectLogStream();
 
