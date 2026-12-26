@@ -202,6 +202,8 @@ def scan_port_guard(
             leaks.append("Omoji.opex (141 MB)")
         if (tree / "system_ext/app/OTA").exists():
             leaks.append("system_ext/app/OTA")
+        if (tree / "product/overlay/Gt2ExtraSmallDisplayOverlay").exists():
+            leaks.append("Gt2ExtraSmallDisplayOverlay (يكسر Display & Brightness على 17.0.2)")
         pp = tree / "my_product/etc/power_profile/power_profile.xml"
         if pp.is_file() and "9000" in pp.read_text(encoding="utf-8", errors="replace"):
             leaks.append("OP16 power_profile.xml (9000 mAh)")

@@ -2150,8 +2150,9 @@ class PortBuilderJob:
                     if "camera" in f.name.lower() or "ocs" in f.name.lower():
                         f.unlink()
         if (old_tree / "product/overlay").is_dir():
+            # NOTE: Never copy Gt2ExtraSmallDisplayOverlay (compiled for 17.0.1 Settings.apk
+            # with hardcoded 0x7f resource IDs; scrambles Display & Brightness on 17.0.2+!)
             keep_product_ovls = {
-                "Gt2ExtraSmallDisplayOverlay",
                 "Gt2FpFrameworkOverlay",
                 "ContextualSearchOverlay",
                 "GmsConfigOverlayCommonEx",
@@ -2159,6 +2160,9 @@ class PortBuilderJob:
             for d in sorted((old_tree / "product/overlay").iterdir()):
                 if d.name.startswith("SystemUIFingerprintRes") or d.name in keep_product_ovls:
                     _copy_any(d, tree_dir / "product/overlay" / d.name)
+            stale_disp_ovl = tree_dir / "product/overlay/Gt2ExtraSmallDisplayOverlay"
+            if stale_disp_ovl.exists():
+                shutil.rmtree(stale_disp_ovl)
 
         # 6. system_ext
         self._check_cancel()
