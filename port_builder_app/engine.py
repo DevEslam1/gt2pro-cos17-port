@@ -2290,7 +2290,7 @@ class PortBuilderJob:
             for f in (old_tree / "system_ext/etc/permissions").glob(pat):
                 _copy_any(f, tree_dir / "system_ext/etc/permissions" / f.name)
 
-        # Install latest ColorLab APK (dropping stale oat)
+        # Install latest ColorLab APK (dropping stale oat) + mandatory privapp-permissions allowlist
         if self.options.get("include_colorlab", True) and self.colorlab_path.is_file():
             cl_dir = tree_dir / "system_ext/priv-app/ColorLab"
             cl_dir.mkdir(parents=True, exist_ok=True)
@@ -2298,7 +2298,19 @@ class PortBuilderJob:
             cl_oat = cl_dir / "oat"
             if cl_oat.is_dir():
                 shutil.rmtree(cl_oat)
-            self.log("info", f"  [COLORLAB] Installed {self.colorlab_path.name} -> system_ext/priv-app/ColorLab/ColorLab.apk")
+            cl_perm = tree_dir / "system_ext/etc/permissions/privapp-permissions-com.gt2pro.colorlab.xml"
+            cl_perm.parent.mkdir(parents=True, exist_ok=True)
+            cl_perm.write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<permissions>\n'
+                '    <privapp-permissions package="com.gt2pro.colorlab">\n'
+                '        <permission name="android.permission.WRITE_SECURE_SETTINGS"/>\n'
+                '        <permission name="android.permission.PACKAGE_USAGE_STATS"/>\n'
+                '    </privapp-permissions>\n'
+                '</permissions>\n',
+                encoding="utf-8",
+            )
+            self.log("info", f"  [COLORLAB] Installed {self.colorlab_path.name} + privapp-permissions-com.gt2pro.colorlab.xml")
 
         # Install PUI Installer (PackageInstaller.apk + privapp-permissions-pui.xml, dropping stale oat)
         if self.options.get("include_pui_installer", True) and self.pui_installer_path.is_file():

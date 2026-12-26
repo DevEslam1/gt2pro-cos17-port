@@ -265,6 +265,17 @@ def scan_port_guard(
             checks.append(_check("stage92_guard", "حماية باتش DEX (stage92 VerifyError Guard)", "fail",
                                  "stage92 لا يحتوي إصلاح الـ 3 وحدات (خطر VerifyError عند 96%)"))
 
+    # 10. ColorLab privapp-permissions allowlist guard (prevents enforce bootloop)
+    if tree is not None and (tree / "system_ext/priv-app/ColorLab/ColorLab.apk").is_file():
+        cl_xml = tree / "system_ext/etc/permissions/privapp-permissions-com.gt2pro.colorlab.xml"
+        if cl_xml.is_file() and "WRITE_SECURE_SETTINGS" in cl_xml.read_text(encoding="utf-8", errors="replace"):
+            checks.append(_check("colorlab_privapp", "صلاحيات ColorLab (privapp-permissions)", "pass",
+                                 "privapp-permissions-com.gt2pro.colorlab.xml موجود (محمي من bootloop enforce)"))
+        else:
+            checks.append(_check("colorlab_privapp", "صلاحيات ColorLab (privapp-permissions)", "fail",
+                                 "privapp-permissions-com.gt2pro.colorlab.xml ناقص! (هيسبب bootloop مع ro.control_privapp_permissions=enforce)",
+                                 "أضف privapp-permissions-com.gt2pro.colorlab.xml داخل system_ext/etc/permissions/"))
+
     counts = {
         "pass": sum(1 for c in checks if c["status"] == "pass"),
         "warn": sum(1 for c in checks if c["status"] == "warn"),
