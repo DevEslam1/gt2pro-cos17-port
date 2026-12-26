@@ -29,9 +29,12 @@ import urllib.error
 import urllib.request
 import uuid as uuid_mod
 import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+
+CPU_THREADS = max(1, os.cpu_count() or 8)
 
 ROM_ROOT = Path("/run/media/eslam/linux/rom")
 TOOLS_BIN = ROM_ROOT / "tools/bin"
@@ -1483,10 +1486,10 @@ class PortBuilderJob:
         if donor["kind"] == "zip":
             donor_imgs = self.work_dir / "donor_images"
             donor_imgs.mkdir(parents=True, exist_ok=True)
-            self.log("info", f"  Extracting {len(DONOR_EXTRACT_PARTS)} partitions via payload-dumper-go...")
+            self.log("info", f"  Extracting {len(DONOR_EXTRACT_PARTS)} partitions via payload-dumper-go ({CPU_THREADS} threads)...")
             self._run_cmd([
                 str(TOOLS_BIN / "payload-dumper-go"),
-                "-c", "4",
+                "-c", str(CPU_THREADS),
                 "-p", ",".join(DONOR_EXTRACT_PARTS),
                 "-o", str(donor_imgs),
                 str(self.donor_path),
@@ -1497,16 +1500,32 @@ class PortBuilderJob:
 
         if tree_dir.exists():
             shutil.rmtree(tree_dir)
-        tree_dir.mkdir(parents=True, exist_ok=True)
+        (tree_dir / "config").mkdir(parents=True, exist_ok=True)
 
-        for idx, part in enumerate(REPACK_UUIDS, 1):
-            self._check_cancel()
+        # Extract all 7 EROFS partitions in parallel to saturate all CPU cores
+        parts_list = list(REPACK_UUIDS.keys())
+        for part in parts_list:
             img = donor_imgs / f"{part}.img"
             if not img.is_file():
                 raise RuntimeError(f"Missing donor partition image: {img}")
-            self.log("info", f"  [{idx}/{len(REPACK_UUIDS)}] Extracting {part}.img...")
+
+        max_extract_workers = min(len(parts_list), CPU_THREADS)
+        self.log("info", f"  Extracting {len(parts_list)} EROFS partitions in parallel ({max_extract_workers} workers)...")
+
+        def _extract_one(part_name: str) -> str:
+            self._check_cancel()
+            img = donor_imgs / f"{part_name}.img"
             self._run_cmd([str(TOOLS_BIN / "extract.erofs"), "-i", str(img), "-x", "-o", str(tree_dir)])
-            self._set_step("extract_donor", "running", 15 + int(idx * 13 / len(REPACK_UUIDS)))
+            return part_name
+
+        done_cnt = 0
+        with ThreadPoolExecutor(max_workers=max_extract_workers) as pool:
+            futs = {pool.submit(_extract_one, p): p for p in parts_list}
+            for fut in as_completed(futs):
+                part_done = fut.result()
+                done_cnt += 1
+                self.log("info", f"  [{done_cnt}/{len(parts_list)}] Extracted {part_done}.img")
+                self._set_step("extract_donor", "running", 15 + int(done_cnt * 13 / len(parts_list)))
 
         self._set_step("extract_donor", "done", 28)
         return donor_imgs, tree_dir
@@ -1652,6 +1671,7 @@ class PortBuilderJob:
             tmp_img = td / "system_new.img"
             self._run_cmd([
                 str(TOOLS_BIN / "mkfs.erofs"), "-d2", "-zlz4hc,12", "-C", "16384", "-T", s31.SYSTEM_TS,
+                f"--workers={CPU_THREADS}",
                 "-U", sys_uuid,
                 f"--fs-config-file={cfg / 'system_fs_config'}",
                 f"--file-contexts={cfg / 'system_file_contexts'}",
@@ -2388,13 +2408,25 @@ class PortBuilderJob:
         gt2_cfg = self.stock_path / "config"
 
         img_map: dict[str, Path] = {}
-        for idx, (part, part_uuid) in enumerate(REPACK_UUIDS.items(), 1):
+        repack_items = list(REPACK_UUIDS.items())
+        # Run up to 4 partitions concurrently with split mkfs.erofs workers so
+        # Python config rebuild + mkfs.erofs + single-threaded fsck.erofs saturate all CPU cores.
+        repack_concurrency = min(4, len(repack_items), max(1, CPU_THREADS // 2))
+        per_mkfs_workers = max(2, CPU_THREADS // repack_concurrency)
+        self.log(
+            "info",
+            f"  Repacking {len(repack_items)} EROFS partitions in parallel "
+            f"({repack_concurrency} concurrent × {per_mkfs_workers} mkfs workers, total {CPU_THREADS} CPU threads)...",
+        )
+
+        def _repack_one(part: str, part_uuid: str) -> tuple[str, Path, int, int]:
             self._check_cancel()
             root = tree_dir / part
             n_fs, n_fc = rebuild_erofs_configs(part, root, donor_cfg, gt2_cfg, donor_cfg, base_cfg=donor_cfg)
             img = out_imgs / f"{part}.img"
             self._run_cmd([
                 str(TOOLS_BIN / "mkfs.erofs"), "-d2", "-zlz4hc,12", "-C", "16384", "-T", "1230768000",
+                f"--workers={per_mkfs_workers}",
                 "-U", part_uuid,
                 f"--fs-config-file={donor_cfg / f'{part}_fs_config'}",
                 f"--file-contexts={donor_cfg / f'{part}_file_contexts'}",
@@ -2403,9 +2435,17 @@ class PortBuilderJob:
             self._run_cmd([str(TOOLS_BIN / "fsck.erofs"), str(img)])
             if _img_uuid(img) != part_uuid:
                 raise RuntimeError(f"UUID mismatch for repacked {part}.img")
-            img_map[part] = img
-            self.log("info", f"  [EROFS] {part:<12} {img.stat().st_size / 1024**2:7.1f} MiB (cfg {n_fs}/{n_fc})")
-            self._set_step("repack_erofs", "running", 76 + int(idx * 10 / len(REPACK_UUIDS)))
+            return part, img, n_fs, n_fc
+
+        repack_done = 0
+        with ThreadPoolExecutor(max_workers=repack_concurrency) as pool:
+            futs = [pool.submit(_repack_one, p, u) for p, u in repack_items]
+            for fut in as_completed(futs):
+                part, img, n_fs, n_fc = fut.result()
+                img_map[part] = img
+                repack_done += 1
+                self.log("info", f"  [EROFS] {part:<12} {img.stat().st_size / 1024**2:7.1f} MiB (cfg {n_fs}/{n_fc})")
+                self._set_step("repack_erofs", "running", 76 + int(repack_done * 10 / len(repack_items)))
 
         img_map["system"] = patched_sys
         for p in UNMODIFIED_DONOR:
@@ -2421,10 +2461,10 @@ class PortBuilderJob:
             if self.stock_path.is_file() and self.stock_path.suffix.lower() == ".zip":
                 stock_imgs_dir = self.work_dir / "stock_images"
                 stock_imgs_dir.mkdir(parents=True, exist_ok=True)
-                self.log("info", f"  Extracting missing stock partitions ({', '.join(missing_ready)}) from Stock OTA ZIP...")
+                self.log("info", f"  Extracting missing stock partitions ({', '.join(missing_ready)}) from Stock OTA ZIP ({CPU_THREADS} threads)...")
                 self._run_cmd([
                     str(TOOLS_BIN / "payload-dumper-go"),
-                    "-c", "4",
+                    "-c", str(CPU_THREADS),
                     "-p", ",".join(missing_ready),
                     "-o", str(stock_imgs_dir),
                     str(self.stock_path),
@@ -2511,6 +2551,7 @@ class PortBuilderJob:
             odm_out = out_imgs / "odm.img"
             self._run_cmd([
                 str(TOOLS_BIN / "mkfs.erofs"), "-d2", "-zlz4hc,12", "-C", "16384", "-T", "1230768000",
+                f"--workers={CPU_THREADS}",
                 "-U", ODM_UUID,
                 f"--fs-config-file={fs_p}",
                 f"--file-contexts={fc_p}",
@@ -2608,16 +2649,31 @@ class PortBuilderJob:
                 for f in sorted((INSTALLER_DIR / "bin/android").iterdir()):
                     if f.is_file():
                         zf.write(f, f"bin/android/{f.name}")
-                for idx, name in enumerate(all_parts, 1):
+                post_hook = ROM_ROOT / "v2/scripts/port_1702/post_flash_setup.sh"
+                if post_hook.is_file():
+                    zf.write(post_hook, "scripts/post_flash_setup.sh")
+
+                # Pipeline: compress next partition with zstd -T0 (all CPU threads)
+                # while the main thread writes the previous .img.zst into the ZIP.
+                def _compress_one(part_name: str) -> tuple[str, Path, str]:
                     self._check_cancel()
-                    src_img = img_map[name]
-                    zst_path = zst_dir / f"{name}.img.zst"
-                    self._run_cmd([zstd_bin, "-T0", "-19", "-q", "-f", str(src_img), "-o", str(zst_path)])
-                    md5_lines.append(f"{_md5_file(zst_path)}  images/{name}.img.zst\n")
-                    zf.write(zst_path, f"images/{name}.img.zst", compress_type=zipfile.ZIP_STORED)
-                    zst_path.unlink()
-                    self.log("info", f"  [ZST  ] ({idx}/{len(all_parts)}) {name}.img.zst added")
-                    self._set_step("package_zip", "running", 90 + int(idx * 9 / len(all_parts)))
+                    src_img = img_map[part_name]
+                    zst_path = zst_dir / f"{part_name}.img.zst"
+                    self._run_cmd([zstd_bin, f"-T{CPU_THREADS}", "-19", "-q", "-f", str(src_img), "-o", str(zst_path)])
+                    return part_name, zst_path, _md5_file(zst_path)
+
+                self.log("info", f"  Compressing & writing {len(all_parts)} images with zstd -T{CPU_THREADS} (pipelined)...")
+                with ThreadPoolExecutor(max_workers=2) as zpool:
+                    pending = [zpool.submit(_compress_one, all_parts[0])] if all_parts else []
+                    for idx, name in enumerate(all_parts, 1):
+                        if idx < len(all_parts):
+                            pending.append(zpool.submit(_compress_one, all_parts[idx]))
+                        done_name, zst_path, digest_md5 = pending.pop(0).result()
+                        md5_lines.append(f"{digest_md5}  images/{done_name}.img.zst\n")
+                        zf.write(zst_path, f"images/{done_name}.img.zst", compress_type=zipfile.ZIP_STORED)
+                        zst_path.unlink()
+                        self.log("info", f"  [ZST  ] ({idx}/{len(all_parts)}) {done_name}.img.zst added")
+                        self._set_step("package_zip", "running", 90 + int(idx * 9 / len(all_parts)))
                 zf.writestr("MD5SUMS", "".join(md5_lines))
 
         os.replace(tmp_zip, self.output_zip)

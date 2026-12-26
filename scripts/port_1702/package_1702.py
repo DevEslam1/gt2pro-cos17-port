@@ -11,7 +11,10 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+
+CPU_THREADS = max(1, os.cpu_count() or 8)
 
 ROM = Path("/run/media/eslam/linux/rom")
 sys.path.insert(0, str(ROM / "v2/scripts"))
@@ -117,14 +120,18 @@ def main() -> None:
     preflight_sanity()
     img_map: dict[str, Path] = {}
     if not args.skip_repack:
-        print("== [1/3] Repacking 7 modified 17.0.2.302 EROFS partitions ==")
-        for part, uuid in REPACK.items():
+        repack_conc = min(4, len(REPACK), max(1, CPU_THREADS // 2))
+        mkfs_workers = max(2, CPU_THREADS // repack_conc)
+        print(f"== [1/3] Repacking 7 modified 17.0.2.302 EROFS partitions ({repack_conc} parallel × {mkfs_workers} workers) ==")
+
+        def _repack_one(part: str, uuid: str) -> tuple[str, Path, int, int]:
             root = TREE / part
             n_fs, n_fc = rebuild_erofs_configs(part, root, DONOR_CFG, GT2_CFG,
                                                TREE / "config", base_cfg=TREE / "config")
             img = OUT_IMGS / f"{part}.img"
             run([
                 str(MKFS), "-d2", "-zlz4hc,12", "-C", "16384", "-T", "1230768000",
+                f"--workers={mkfs_workers}",
                 "-U", uuid,
                 f"--fs-config-file={TREE / 'config' / f'{part}_fs_config'}",
                 f"--file-contexts={TREE / 'config' / f'{part}_file_contexts'}",
@@ -132,8 +139,14 @@ def main() -> None:
             ])
             run([str(FSCK), str(img)])
             assert img_uuid(img) == uuid, f"UUID mismatch for {part}"
-            img_map[part] = img
-            print(f"  [EROFS] {part:<12} {img.stat().st_size:>13,} B ({img.stat().st_size / 1024**2:7.1f} MiB) cfg {n_fs}/{n_fc}")
+            return part, img, n_fs, n_fc
+
+        with ThreadPoolExecutor(max_workers=repack_conc) as pool:
+            futs = [pool.submit(_repack_one, p, u) for p, u in REPACK.items()]
+            for fut in as_completed(futs):
+                part, img, n_fs, n_fc = fut.result()
+                img_map[part] = img
+                print(f"  [EROFS] {part:<12} {img.stat().st_size:>13,} B ({img.stat().st_size / 1024**2:7.1f} MiB) cfg {n_fs}/{n_fc}")
     else:
         print("== [1/3] Skipping repack (--skip-repack) ==")
         for part in REPACK:
