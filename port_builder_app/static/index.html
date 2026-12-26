@@ -284,22 +284,22 @@
               </div>
 
               <div class="progress-block">
-                <div class="progress-track">
-                  <div class="progress-fill" id="progressBarFill" style="width: 0%"></div>
+                <div class="progress-track" id="mainProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="progress-fill" id="mainProgressFill" style="width: 0%"></div>
                 </div>
                 <div class="progress-meta">
                   <span id="currentStepLabel">في انتظار التشغيل...</span>
-                  <span id="jobIdLabel" dir="ltr"></span>
+                  <span id="jobIdTag" dir="ltr"></span>
                 </div>
               </div>
 
               <div class="super-block">
                 <div class="super-header">
                   <span>مساحة قسم Super</span>
-                  <span id="superText" dir="ltr">0 / 10748 MiB</span>
+                  <span id="superHeadroomText" dir="ltr">0 / 10748 MiB</span>
                 </div>
                 <div class="super-track">
-                  <div class="super-fill" id="superBarFill" style="width: 0%"></div>
+                  <div class="super-fill" id="superProgressFill" style="width: 0%"></div>
                 </div>
               </div>
 
@@ -311,18 +311,18 @@
               <div class="preflight-section">
                 <div class="sub-heading-row">
                   <h3 class="sub-heading">فحوصات السلامة</h3>
-                  <span class="preflight-summary" id="preflightSummary" dir="ltr">0/6</span>
+                  <span class="preflight-summary" id="preflightCountPill" dir="ltr">0/6</span>
                 </div>
                 <div class="preflight-grid" id="preflightGrid"></div>
               </div>
 
-              <div class="result-banner hidden" id="resultBanner">
-                <div class="result-icon" id="resultIcon">✓</div>
+              <div class="result-banner hidden" id="buildSuccessBanner">
+                <div class="result-icon">✓</div>
                 <div class="result-content">
-                  <strong id="resultTitle">تم بناء البورت بنجاح</strong>
-                  <div class="result-path" id="resultPath" dir="ltr"></div>
+                  <strong>تم بناء البورت بنجاح</strong>
                 </div>
               </div>
+              <div class="result-banner error hidden" id="buildErrorBanner"></div>
             </div>
           </section>
         </div>
