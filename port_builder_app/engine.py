@@ -2650,14 +2650,29 @@ class PortBuilderJob:
 
         md5_lines: list[str] = []
         all_parts = list(PHYSICAL_PARTS) + list(LOGICAL_PARTS)
+        # Dynamically stamp the actual donor version & kernel name into update-binary
+        donor_info = _inspect_donor(str(self.donor_path))
+        donor_ver = donor_info.get("display_os_version") or donor_info.get("ota_version") or "17.0.2"
+        kernel_label = self.kernel_path.stem if self.kernel_path else "Custom Kernel"
         with tempfile.TemporaryDirectory(prefix="pb_zst_", dir=str(self.work_dir)) as ztd:
             zst_dir = Path(ztd)
             with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9, allowZip64=True) as zf:
-                for rel in (
-                    "META-INF/com/google/android/update-binary",
+                ub_raw = (INSTALLER_DIR / "META-INF/com/google/android/update-binary").read_text(encoding="utf-8")
+                ub_raw = re.sub(
+                    r'ui_print " ColorOS [^"]+ Port -> Realme GT 2 Pro"',
+                    f'ui_print " ColorOS {donor_ver} Port -> Realme GT 2 Pro"',
+                    ub_raw,
+                )
+                ub_raw = re.sub(
+                    r'ui_print " - WildCustom [^"]+"',
+                    f'ui_print " - Kernel: {kernel_label}"',
+                    ub_raw,
+                )
+                zf.writestr("META-INF/com/google/android/update-binary", ub_raw)
+                zf.write(
+                    INSTALLER_DIR / "META-INF/com/google/android/updater-script",
                     "META-INF/com/google/android/updater-script",
-                ):
-                    zf.write(INSTALLER_DIR / rel, rel)
+                )
                 for f in sorted((INSTALLER_DIR / "bin/android").iterdir()):
                     if f.is_file():
                         zf.write(f, f"bin/android/{f.name}")
