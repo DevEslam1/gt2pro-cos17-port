@@ -1322,13 +1322,286 @@
         loadBrowsePath(chip.getAttribute("data-path"));
       });
     });
+
+    // Power Tools tabs
+    const ptabMap = {
+      basepack: "panelBasePack",
+      guard: "panelGuard",
+      flash: "panelFlashHealth",
+    };
+    document.querySelectorAll("[data-ptab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-ptab");
+        document.querySelectorAll("[data-ptab]").forEach((b) => b.classList.toggle("active", b === btn));
+        Object.entries(ptabMap).forEach(([k, pid]) => {
+          const el = $(pid);
+          if (el) el.classList.toggle("hidden", k !== key);
+        });
+        if (key === "flash") refreshDeviceStatus();
+      });
+    });
+
+    if ($("btnSaveProfile")) $("btnSaveProfile").addEventListener("click", saveUserProfile);
+    if ($("btnRefreshBasePack")) $("btnRefreshBasePack").addEventListener("click", refreshBasePackStatus);
+    if ($("btnBuildBasePack")) $("btnBuildBasePack").addEventListener("click", buildBasePackNow);
+    if ($("btnRunGuard")) $("btnRunGuard").addEventListener("click", runDonorGuard);
+    if ($("btnRefreshDevice")) $("btnRefreshDevice").addEventListener("click", refreshDeviceStatus);
+    if ($("btnRunHealth")) $("btnRunHealth").addEventListener("click", runDeviceHealthCheck);
+    if ($("btnRunPostFlash")) $("btnRunPostFlash").addEventListener("click", runDevicePostFlash);
+    if ($("btnFlashSelected")) $("btnFlashSelected").addEventListener("click", flashSelectedPartitions);
+  }
+
+  function renderCheckCards(containerId, checks) {
+    const grid = $(containerId);
+    if (!grid) return;
+    grid.innerHTML = "";
+    const icons = { pass: "✅", warn: "⚠️", fail: "❌" };
+    (checks || []).forEach((c) => {
+      const card = document.createElement("div");
+      card.className = `check-card status-${c.status || "warn"}`;
+      const hint = c.fix_hint ? `<div style="margin-top:4px;color:#fbbf24">💡 ${escapeHtml(c.fix_hint)}</div>` : "";
+      card.innerHTML = `
+        <div class="check-card-head">
+          <span>${escapeHtml(c.title || c.id)}</span>
+          <span>${icons[c.status] || "ℹ"}</span>
+        </div>
+        <div class="check-card-detail" dir="auto">${escapeHtml(c.detail || "")}</div>
+        ${hint}
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  async function loadUserProfile() {
+    try {
+      const res = await fetch("/api/profile");
+      const data = await res.json();
+      if (!data.ok || !data.profile) return;
+      const p = data.profile;
+      const map = {
+        inputStock: p.stock_path,
+        inputDonor: p.donor_path,
+        inputBasePort: p.base_port_path,
+        inputKernel: p.kernel_path,
+        inputRecovery: p.recovery_path,
+        inputColorlab: p.colorlab_path,
+        inputPuiInstaller: p.pui_installer_path,
+        inputCameraLibs: p.camera_libs_zip,
+        inputCameraApk: p.camera_apk_path,
+        inputWorkDir: p.work_dir,
+        inputOutputZip: p.output_zip,
+      };
+      Object.entries(map).forEach(([id, val]) => {
+        const el = $(id);
+        if (el && val && !el.value) el.value = val;
+      });
+    } catch (_) {}
+  }
+
+  async function saveUserProfile() {
+    const payload = {
+      stock_path: ($("inputStock")?.value || "").trim(),
+      donor_path: ($("inputDonor")?.value || "").trim(),
+      base_port_path: ($("inputBasePort")?.value || "").trim(),
+      kernel_path: ($("inputKernel")?.value || "").trim(),
+      recovery_path: ($("inputRecovery")?.value || "").trim(),
+      colorlab_path: ($("inputColorlab")?.value || "").trim(),
+      pui_installer_path: ($("inputPuiInstaller")?.value || "").trim(),
+      camera_libs_zip: ($("inputCameraLibs")?.value || "").trim(),
+      camera_apk_path: ($("inputCameraApk")?.value || "").trim(),
+      work_dir: ($("inputWorkDir")?.value || "").trim(),
+      output_zip: ($("inputOutputZip")?.value || "").trim(),
+    };
+    try {
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      showToast(data.ok ? "تم حفظ البروفايل الافتراضي بنجاح" : "تعذر حفظ البروفايل");
+    } catch (e) {
+      showToast(`خطأ في الحفظ: ${e.message}`);
+    }
+  }
+
+  async function refreshBasePackStatus() {
+    const el = $("basePackSummary");
+    if (!el) return;
+    try {
+      const res = await fetch("/api/basepack/status");
+      const data = await res.json();
+      if (data.ok && data.manifest) {
+        const gb = (data.size_bytes / 1024 ** 3).toFixed(2);
+        const nImg = Object.keys(data.manifest.images || {}).length;
+        const nOv = (data.manifest.os_overlay_entries || []).length;
+        el.innerHTML = `✅ <strong>حزمة الأساس جاهزة!</strong> <code dir="ltr">${escapeHtml(data.path)}</code> — الحجم: <strong dir="ltr">${gb} GiB</strong> (${nImg} صورة هاردوير + ${nOv} طبقة نظام) — لن تحتاج روم الستوك.`;
+      } else {
+        el.innerHTML = `⚠️ حزمة الأساس غير موجودة بعد (${escapeHtml(data.error || "")}). اضغط <strong>بناء / تحديث Base Pack</strong> لتجميعها مرة واحدة.`;
+      }
+    } catch (e) {
+      el.textContent = `تعذر فحص Base Pack: ${e.message}`;
+    }
+  }
+
+  async function buildBasePackNow() {
+    const btn = $("btnBuildBasePack");
+    if (btn) btn.disabled = true;
+    showToast("جارٍ تجميع GT2Pro Base Pack (حوالي 20 ثانية)...");
+    try {
+      const res = await fetch("/api/basepack/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level: 6 }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("تم بناء حزمة الأساس بنجاح!");
+        await refreshBasePackStatus();
+      } else {
+        showToast(`فشل بناء Base Pack: ${data.error || "خطأ غير معروف"}`);
+      }
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function runDonorGuard() {
+    const btn = $("btnRunGuard");
+    const sum = $("guardSummaryText");
+    if (btn) btn.disabled = true;
+    if (sum) sum.textContent = "جارٍ تشغيل فحص الأمان...";
+    try {
+      const res = await fetch("/api/guard/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          camera_libs_zip: ($("inputCameraLibs")?.value || "").trim() || null,
+        }),
+      });
+      const data = await res.json();
+      const s = data.summary || { pass: 0, warn: 0, fail: 0, total: 0 };
+      if (sum) {
+        sum.innerHTML = `${data.ok ? "✅" : "❌"} النتيجة: <strong>${s.pass}/${s.total} PASS</strong> · تحذيرات: ${s.warn} · أخطاء: ${s.fail} <span dir="ltr">(${escapeHtml(data.target_tree || "no tree")})</span>`;
+      }
+      renderCheckCards("guardResultsGrid", data.checks || []);
+    } catch (e) {
+      if (sum) sum.textContent = `خطأ في الفحص: ${e.message}`;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function refreshDeviceStatus() {
+    const el = $("deviceStatusText");
+    const grid = $("flashPartitionsGrid");
+    if (!el) return;
+    try {
+      const res = await fetch("/api/device/status");
+      const data = await res.json();
+      if (data.mode === "adb") {
+        const i = data.info || {};
+        el.innerHTML = `🟢 <strong>متصل (ADB):</strong> <code dir="ltr">${escapeHtml(data.serial)}</code> · ${escapeHtml(i.ota || i.model || "")} · <code dir="ltr">${escapeHtml(i.kernel || "")}</code> (${escapeHtml(i.selinux || "")})`;
+      } else if (data.mode === "fastboot" || data.mode === "fastbootd") {
+        el.innerHTML = `🟠 <strong>متصل (${data.mode}):</strong> <code dir="ltr">${escapeHtml(data.serial)}</code> — جاهز للتفليش السريع`;
+      } else {
+        el.innerHTML = `⚪ <strong>لا يوجد جهاز متصل حالياً</strong> (وصّل الموبايل بـ USB Debugging أو Fastbootd)`;
+      }
+      if (grid) {
+        grid.innerHTML = "";
+        (data.available_images || []).forEach((img) => {
+          const lbl = document.createElement("label");
+          lbl.className = "flash-part-chip";
+          lbl.innerHTML = `<input type="checkbox" class="flash-part-chk" value="${escapeHtml(img.partition)}"> <span dir="ltr">${escapeHtml(img.partition)} (${img.size_mb} MB)</span>`;
+          grid.appendChild(lbl);
+        });
+        if (!data.available_images || data.available_images.length === 0) {
+          grid.innerHTML = `<span class="diag-placeholder">لا توجد صور .img جاهزة في ${escapeHtml(data.images_dir || "")}</span>`;
+        }
+      }
+    } catch (e) {
+      el.textContent = `خطأ في فحص الاتصال: ${e.message}`;
+    }
+  }
+
+  async function runDeviceHealthCheck() {
+    const btn = $("btnRunHealth");
+    if (btn) btn.disabled = true;
+    showToast("جارٍ فحص صحة الروم عبر ADB...");
+    try {
+      const res = await fetch("/api/device/health", { method: "POST" });
+      const data = await res.json();
+      if (data.error) {
+        showToast(data.error);
+        renderCheckCards("healthResultsGrid", [{ id: "err", title: "الاتصال", status: "fail", detail: data.error }]);
+      } else {
+        const s = data.summary || {};
+        showToast(`فحص الصحة: ${s.pass}/${s.total} PASS`);
+        renderCheckCards("healthResultsGrid", data.checks || []);
+      }
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function runDevicePostFlash() {
+    const btn = $("btnRunPostFlash");
+    if (btn) btn.disabled = true;
+    showToast("جارٍ تشغيل dex2oat speed للكاميرا وتثبيت hook ما بعد الفلاش...");
+    try {
+      const res = await fetch("/api/device/postflash", { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("تم تظبيط ما بعد الفلاش بنجاح!");
+      } else {
+        showToast(data.error || "تعذر التنفيذ");
+      }
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function flashSelectedPartitions() {
+    const selected = Array.from(document.querySelectorAll(".flash-part-chk:checked")).map((c) => c.value);
+    if (selected.length === 0) {
+      showToast("اختر بارتشن واحد على الأقل للتفليش");
+      return;
+    }
+    if (!window.confirm(`هل أنت متأكد من تفليش: ${selected.join(", ")}؟`)) return;
+    const btn = $("btnFlashSelected");
+    if (btn) btn.disabled = true;
+    showToast(`جارٍ تفليش ${selected.join(", ")}...`);
+    try {
+      const res = await fetch("/api/device/flash", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          partitions: selected,
+          reboot_after: Boolean($("chkFlashReboot")?.checked),
+        }),
+      });
+      const data = await res.json();
+      showToast(data.ok ? `تم تفليش ${(data.flashed || []).join(", ")} بنجاح!` : `فشل: ${data.error}`);
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   // Bootstrap
   async function init() {
     bindEvents();
     await loadDefaults();
+    await loadUserProfile();
     await runInspect(true);
+    refreshBasePackStatus();
     await pollStatus();
     connectLogStream();
 

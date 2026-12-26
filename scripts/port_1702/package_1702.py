@@ -176,6 +176,9 @@ def main() -> None:
             for f in sorted((INSTALLER / "bin/android").iterdir()):
                 if f.is_file():
                     zf.write(f, f"bin/android/{f.name}")
+            post_hook = Path(__file__).resolve().parent / "post_flash_setup.sh"
+            if post_hook.is_file():
+                zf.write(post_hook, "scripts/post_flash_setup.sh")
             all_parts = list(PHYSICAL) + list(LOGICAL_PARTS)
             for name in all_parts:
                 src_img = img_map[name]

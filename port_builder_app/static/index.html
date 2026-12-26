@@ -61,6 +61,9 @@
 
         <div class="diag-header-actions">
           <span class="inspect-badge pending" id="inspectStatusBadge">جارٍ الفحص...</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSaveProfile" title="حفظ المسارات والإعدادات الحالية كبروفايل افتراضي">
+            <span>💾 حفظ البروفايل</span>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnInspect">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="23 4 23 10 17 10"></polyline>
@@ -116,6 +119,74 @@
         <!-- Inspect Warnings & Summary -->
         <div class="inspect-summary-row hidden" id="inspectInfoGrid"></div>
         <div class="inspect-warnings hidden" id="inspectWarnings"></div>
+      </div>
+    </section>
+
+    <!-- Power Tools Card: Base Pack / Donor Diff Guard / Flash & Health Check -->
+    <section class="card power-tools-card" id="powerToolsCard">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="card-icon" aria-hidden="true">⚡</span>
+          <div>
+            <h2>أدوات البورت السريع <span class="en-tag" dir="ltr">Base Pack · Donor Guard · Flash &amp; Health</span></h2>
+            <p class="card-desc">الاستغناء عن روم الستوك، فحص أمان التحديث قبل التفليش، والتفليش السريع وفحص صحة الروم عبر ADB</p>
+          </div>
+        </div>
+        <div class="diag-tabs power-tabs" role="tablist">
+          <button type="button" class="diag-tab active" data-ptab="basepack" id="ptabBtnBasePack">حزمة الأساس <span class="en-sub" dir="ltr">Base Pack</span></button>
+          <button type="button" class="diag-tab" data-ptab="guard" id="ptabBtnGuard">فحص الدونر <span class="en-sub" dir="ltr">Donor Guard</span></button>
+          <button type="button" class="diag-tab" data-ptab="flash" id="ptabBtnFlash">فلاش وفحص <span class="en-sub" dir="ltr">Flash &amp; Health</span></button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- Tab 1: Standalone Base Pack -->
+        <div class="power-panel" id="panelBasePack">
+          <div class="power-row">
+            <div class="power-info" id="basePackSummary">جارٍ فحص حزمة الأساس <code dir="ltr">gt2pro_base_pack.tar.zst</code>...</div>
+            <div class="power-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshBasePack">تحديث الحالة</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBuildBasePack">بناء / تحديث Base Pack</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Donor Diff & Preflight Guard -->
+        <div class="power-panel hidden" id="panelGuard">
+          <div class="power-row">
+            <div class="power-info" id="guardSummaryText">افحص شجرة البورت (بصمة SystemUI، بلوتوث BAP، LTPO، كاميرا 17.0.2، وباتش stage92) قبل التجميع أو الفلاش.</div>
+            <div class="power-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnRunGuard">تشغيل فحص الأمان (9 بوابات)</button>
+            </div>
+          </div>
+          <div class="check-cards-grid" id="guardResultsGrid"></div>
+        </div>
+
+        <!-- Tab 3: Flash & Live ADB Health Check -->
+        <div class="power-panel hidden" id="panelFlashHealth">
+          <div class="power-row">
+            <div class="power-info" id="deviceStatusText">اضغط تحديث لفحص اتصال الموبايل (ADB / Fastbootd)...</div>
+            <div class="power-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshDevice">تحديث الاتصال</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnRunPostFlash">تظبيط ما بعد الفلاش (Camera Speed + KSU)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRunHealth">فحص صحة الروم (ADB)</button>
+            </div>
+          </div>
+          <div class="check-cards-grid" id="healthResultsGrid"></div>
+          <div class="flash-box" id="flashBox">
+            <div class="flash-box-head">
+              <strong>تفليش بارتشنات سريعة (Fastboot / Fastbootd)</strong>
+              <label class="autoscroll-toggle">
+                <input type="checkbox" id="chkFlashReboot">
+                <span>إعادة تشغيل بعد الفلاش</span>
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnFlashSelected">تفليش البارتشنات المحددة</button>
+            </div>
+            <div class="flash-parts-grid" id="flashPartitionsGrid">
+              <span class="diag-placeholder">اضغط "تحديث الاتصال" لعرض الصور المتاحة للتفليش...</span>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 

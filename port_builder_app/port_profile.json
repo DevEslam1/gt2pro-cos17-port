@@ -1,0 +1,17 @@
+{
+  "stock_path": "/run/media/eslam/linux/rom/work/unpacked/gt2",
+  "donor_path": "/run/media/eslam/linux/rom/inputs/donor/op16 17.0.2.zip",
+  "base_port_path": "/run/media/eslam/linux/rom/v2",
+  "base_pack_path": "/run/media/eslam/Data/gt2pro_base_pack.tar.zst",
+  "kernel_path": "/run/media/eslam/linux/rom/kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img",
+  "recovery_path": "/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.1_A17_ColorOS-ferrarri.img",
+  "colorlab_path": "/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.2.apk",
+  "pui_installer_path": "/run/media/eslam/linux/rom/inputs/addons/PUIInstaller-3.8.90-magisk.zip",
+  "camera_libs_zip": "/run/media/eslam/linux/rom/inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip",
+  "camera_apk_path": "/run/media/eslam/linux/rom/inputs/addons/OplusCamera_17.0.2.apk",
+  "work_dir": "/run/media/eslam/Data/port_builder_work",
+  "output_zip": "/run/media/eslam/Data/ColorOS17_RMX3301_GT2Pro_Port.zip",
+  "build_display_template": "RMX3301_{ver}_Dev_Eslam",
+  "auto_fetch_github": false,
+  "region": "EG_EUEX"
+}

@@ -24,3 +24,6 @@ logs/
 *.tmp
 *.bak
 .DS_Store
+
+# Port Builder GUI runtime downloads & local profile
+port_builder_app/downloads/

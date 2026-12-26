@@ -4,6 +4,15 @@
 Zero external dependencies (uses Python stdlib ThreadingHTTPServer).
 Serves `static/` at `/` and exposes the JSON + SSE API contract:
   GET  /api/defaults
+  GET  /api/profile
+  POST /api/profile
+  GET  /api/basepack/status
+  POST /api/basepack/build
+  POST /api/guard/scan
+  GET  /api/device/status
+  POST /api/device/health
+  POST /api/device/postflash
+  POST /api/device/flash
   GET  /api/browse?path=...
   POST /api/inspect
   GET  /api/status
@@ -54,6 +63,59 @@ from engine import (  # noqa: E402
     inspect_inputs,
     utc_now_iso,
 )
+from donor_guard import scan_port_guard  # noqa: E402
+from flash_health import (  # noqa: E402
+    flash_partitions,
+    get_device_status,
+    run_health_check,
+    run_post_flash_adb,
+)
+
+SCRIPTS_1702_DIR = Path("/run/media/eslam/linux/rom/v2/scripts/port_1702")
+if str(SCRIPTS_1702_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_1702_DIR))
+from build_base_pack import DEFAULT_OUT as DEFAULT_BASE_PACK_PATH  # noqa: E402
+from build_base_pack import build_base_pack, inspect_base_pack  # noqa: E402
+
+PROFILE_FILE = APP_DIR / "port_profile.json"
+
+
+def load_profile() -> dict[str, Any]:
+    defaults = get_defaults()
+    base = {
+        "stock_path": defaults.get("stock_path", DEFAULT_STOCK_PATH),
+        "donor_path": defaults.get("donor_path", DEFAULT_DONOR_PATH),
+        "base_port_path": defaults.get("base_port_path", DEFAULT_BASE_PORT_PATH),
+        "base_pack_path": str(DEFAULT_BASE_PACK_PATH),
+        "kernel_path": defaults.get("kernel_path", DEFAULT_KERNEL_PATH),
+        "recovery_path": defaults.get("recovery_path", DEFAULT_RECOVERY_PATH),
+        "colorlab_path": defaults.get("colorlab_path", DEFAULT_COLORLAB_PATH),
+        "pui_installer_path": defaults.get("pui_installer_path", DEFAULT_PUI_INSTALLER_PATH),
+        "camera_libs_zip": defaults.get("camera_libs_zip", DEFAULT_CAMERA_LIBS_ZIP),
+        "camera_apk_path": defaults.get("camera_apk_path", DEFAULT_CAMERA_APK_PATH),
+        "work_dir": defaults.get("work_dir", DEFAULT_WORK_DIR),
+        "output_zip": defaults.get("output_zip", DEFAULT_OUTPUT_ZIP),
+        "build_display_template": "RMX3301_{ver}_Dev_Eslam",
+        "auto_fetch_github": False,
+        "region": "EG_EUEX",
+    }
+    if PROFILE_FILE.is_file():
+        try:
+            saved = json.loads(PROFILE_FILE.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                base.update(saved)
+        except Exception:
+            pass
+    return base
+
+
+def save_profile(data: dict[str, Any]) -> dict[str, Any]:
+    cur = load_profile()
+    for k, v in data.items():
+        if isinstance(k, str) and not k.startswith("_"):
+            cur[k] = v
+    PROFILE_FILE.write_text(json.dumps(cur, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return {"ok": True, "path": str(PROFILE_FILE), "profile": cur}
 
 
 class BuildManager:
@@ -300,6 +362,14 @@ class PortBuilderHandler(BaseHTTPRequestHandler):
 
         if path == "/api/defaults":
             self._send_json(get_defaults())
+        elif path == "/api/profile":
+            self._send_json({"ok": True, "path": str(PROFILE_FILE), "profile": load_profile()})
+        elif path == "/api/basepack/status":
+            pack_path = Path(qs.get("path", [str(DEFAULT_BASE_PACK_PATH)])[0])
+            self._send_json(inspect_base_pack(pack_path))
+        elif path == "/api/device/status":
+            imgs_dir = qs.get("images_dir", [None])[0]
+            self._send_json(get_device_status(imgs_dir))
         elif path == "/api/browse":
             browse_path = qs.get("path", [None])[0]
             self._send_json(browse_directory(browse_path))
@@ -347,6 +417,32 @@ class PortBuilderHandler(BaseHTTPRequestHandler):
                 repo=body.get("repo"),
                 dest_dir=body.get("dest_dir"),
             )
+            self._send_json(res, HTTPStatus.OK)
+        elif path == "/api/profile":
+            self._send_json(save_profile(body))
+        elif path == "/api/basepack/build":
+            pack_path = Path(body.get("output_path") or DEFAULT_BASE_PACK_PATH)
+            level = int(body.get("level") or 6)
+            try:
+                res = build_base_pack(pack_path, zstd_level=level)
+                self._send_json(res, HTTPStatus.OK)
+            except BaseException as exc:
+                self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+        elif path == "/api/guard/scan":
+            res = scan_port_guard(
+                tree_path=body.get("tree_path"),
+                camera_libs_zip=body.get("camera_libs_zip"),
+            )
+            self._send_json(res, HTTPStatus.OK)
+        elif path == "/api/device/health":
+            self._send_json(run_health_check(), HTTPStatus.OK)
+        elif path == "/api/device/postflash":
+            self._send_json(run_post_flash_adb(), HTTPStatus.OK)
+        elif path == "/api/device/flash":
+            parts = body.get("partitions") or []
+            imgs_dir = body.get("images_dir")
+            reboot_after = bool(body.get("reboot_after", False))
+            res = flash_partitions(parts, images_dir=imgs_dir, reboot_after=reboot_after, on_log=MANAGER._on_log)
             self._send_json(res, HTTPStatus.OK)
         else:
             self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
