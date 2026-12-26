@@ -61,3 +61,16 @@
 ## 7. تشخيص `cnss_pci -16 EBUSY` (Suspend Wi-Fi)
 - ظهور `Runtime suspend status: -16` أثناء توصيل الشاحن أو تفعيل AOD (`DOZE_WAKE_LOCK 'dream:doze'`) لا يمثل system suspend حقيقي (`suspend_stats` تبقى أصفار).
 - **القاعدة:** لا تعدّل `WCNSS_qcom_cfg.ini` بناءً على قياس أثناء الشحن؛ لو هتختبر استهلاك الـ standby، اختبر والجهاز مفصول عن الشاحن مع إطفاء AOD ثم اقرأ `/sys/power/suspend_stats/*`.
+
+---
+
+## 8. فخاخ الترقية لدونر OnePlus 16 أحدث (`17.0.2.302` / `OP16_1702_PORT_NOTES.md`)
+
+مرجع سريع لأخطاء الإقلاع اللي ظهرت عند نقل البورت إلى `PYB110_17.0.2.302(CN01)` عشان تتحل في ثواني لو ظهرت في أي تحديث مستقبلي:
+
+| العرض | السبب الجذري | الحل السريع |
+|---|---|---|
+| **ثابت على شعار Realme قبل `/data` mount** | نقص `system_ext/apex/com.android.vndk.v32.apex` (لازمة لـ `vendor`/`odm` VNDK v32)، أو `gpudrivers.sm8450` / `vulkanLayer` / `GMS` / `overlays` / `my_product/vendor/etc` (`samsung1024`)، أو وجود `my_product/apex/com.oplus.camera.app.apex` مع `camera_155` | شغّل مقارنة الملفات الموازية ضد `v2/30_tree/` واسترجع الناقص + احذف `my_product/apex/` و`apexkeys.txt` والخصائص الخاصة بـ OP16 (`apollo.data_remapping`, `ogfr.exclusive`, `rapid.refresh_rate`, `underlightsensor.*`, `uwb_uci`, `libVkLayerColorX.so`). |
+| **ريستارت متكرر عند 96% (`VerifyError` في `system_server`)** | باتش `stage92` (`ContextualSearchManagerService.enforcePermission`) كتب `(0x000E,)` (وحدة واحدة) فوق `invoke-virtual` (3 وحدات) | املأ **كامل عرض التعليمة** بـ `nop`: `(0x000E, 0x0000, 0x0000)`، واتأكد إن `patch_method_head` بتفحص `expect_first_opcode` و`expect_head_units`. |
+| **تهنيج عنيف (`load 15+`) + كراش-لوب `com.android.bluetooth` كل 8 ثواني** | خصائص `bluetooth.profile.bap.*` و`persist.sys.oplus.bt.le_audio*` مفعّلة (`true`) في الدونر الجديد → `Abort: [broadcaster.cc:1532] Initialize: HAL requirements not met` | اضبط الـ 6 خصائص إلى `false` في `my_product/build.prop`. |
+| **تهنيج + كراش-لوب `com.android.systemui` (`Permission denied` على `sys.persist.browser_swipeup_anim.enable`)** | (1) نقص السطر `sys.persist.browser_swipeup_anim.enable u:object_r:theme_prop:s0` في `system_ext_property_contexts`. (2) إعادة توقيع `SystemUI.apk` بـ `systemui-resign.keystore` تنزّلها من `u:r:platform_app` إلى `u:r:priv_app`. (3) في الـ dirty flash، `/data/system/packages.xml` بيحتفظ بالـ `cert index="22"` القديم! | (1) أضف السطر في `system_ext_property_contexts`. (2) أبقِ `SystemUI.apk` بتوقيع OPPO الأصلي. (3) عند dirty flash من نسخة معاد توقيعها: عدّل `com.android.systemui` و`android.uid.systemui` في `packages.xml` من `cert index="22"` إلى `cert index="0"` عبر `abx2xml`/`xml2abx`. |

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GT2 Pro ColorOS Port Builder
+Comment=Build ColorOS 17 ports for Realme GT 2 Pro (RMX3301)
+Exec=/run/media/eslam/linux/rom/port_builder_app/run.sh --open
+Terminal=true
+Categories=Development;Utility;
+Icon=utilities-terminal
+StartupNotify=false

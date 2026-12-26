@@ -48,10 +48,10 @@ BACKUP_DIR = ROM / "v2/50_patches/pre129_cam1702"
 EXTRACT_EROFS = ROM / "tools/bin/extract.erofs"
 PAYLOAD_DUMPER = ROM / "tools/bin/payload-dumper-go"
 
-DONOR_ZIP = ROM / "op16 17.0.2.zip"
+DONOR_ZIP = ROM / "inputs/donor/op16 17.0.2.zip"
 DONOR_MY_PRODUCT_IMG = Path("/run/media/eslam/Data/op16_1702_images/my_product.img")
-SAVED_APK = ROM / "OplusCamera_17.0.2.apk"
-KSU_MODULE_ZIP = ROM / "GT2Pro_Cam1702_Libs_KSU.zip"
+SAVED_APK = ROM / "inputs/addons/OplusCamera_17.0.2.apk"
+KSU_MODULE_ZIP = ROM / "inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip"
 
 EXPECTED_APK_SIZE = 176_732_758
 EXPECTED_APK_MD5 = "b383101077ea7813fc70161b9f09b1c3"
@@ -246,31 +246,38 @@ def obtain_sources(td: Path, from_donor: bool) -> tuple[Path, dict[str, Path], d
 
 
 def ensure_starry_mode_patch(tree: Path) -> None:
-    """Ensure StarryMode.getSurfaceSize guards null/empty getPictureSurfaces()."""
+    """Ensure StarryMode.getSurfaceSize guards null/empty getPictureSurfaces()
+    and routes raw*/reprocess_input streams to getSizeByFormat(..., 4/3, 32)."""
     import struct, zlib
     jar_pd = tree / "product/framework/com.oplus.camera.unit.sdk.jar"
     jar_ov = tree / "my_product/product_overlay/framework/com.oplus.camera.unit.sdk.jar"
     code_ins_base = 0x2f95e0
-    tramp = bytes.fromhex(
-        "1105" "38037200" "7210928e0300" "0a00" "39006c00"
-        "72208f8e7300" "0c03" "1f033d06" "29002200" "000000000000"
+    tramp1 = bytes.fromhex(
+        "1105" "38031000" "7210928e0300" "0a00" "39000a00"
+        "72208f8e7300" "0c03" "1f033d06" "29002200" "13017200" "2817"
     )
-    hook = bytes.fromhex("2900d9ff0000000000000000")
+    tramp2 = bytes.fromhex("2900d9ff" "6e20cf8c7400" "0a00" "32108800" "2843")
     orig_0c = bytes.fromhex("22020b0f1a03ad787020ff8c32006e20068d52006e100f8d02000c021a03214a7120ba5a23001105")
-    orig_5c = bytes.fromhex("72208f8e73000c031f033d06")
+    orig_5c = bytes.fromhex("72208f8e73000c031f033d066e10dc8c0400")
 
     with zipfile.ZipFile(jar_pd, "r") as z:
         infos = z.infolist()
         contents = {i.filename: z.read(i.filename) for i in infos}
     dex = bytearray(contents["classes.dex"])
-    if bytes(dex[code_ins_base + 0x0c : code_ins_base + 0x34]) == tramp and \
-       bytes(dex[code_ins_base + 0x5c : code_ins_base + 0x68]) == hook:
-        print("  [OK] StarryMode.getSurfaceSize guard already applied")
+    if bytes(dex[code_ins_base + 0x0c : code_ins_base + 0x34]) == tramp1 and \
+       bytes(dex[code_ins_base + 0x5c : code_ins_base + 0x6e]) == tramp2:
+        print("  [OK] StarryMode.getSurfaceSize v2 guard already applied")
         return
+    bak_pd = BACKUP_DIR / "product/framework/com.oplus.camera.unit.sdk.jar"
+    src_jar = bak_pd if bak_pd.is_file() else jar_pd
+    with zipfile.ZipFile(src_jar, "r") as z:
+        infos = z.infolist()
+        contents = {i.filename: z.read(i.filename) for i in infos}
+    dex = bytearray(contents["classes.dex"])
     assert bytes(dex[code_ins_base + 0x0c : code_ins_base + 0x34]) == orig_0c, "StarryMode orig_0c mismatch"
-    assert bytes(dex[code_ins_base + 0x5c : code_ins_base + 0x68]) == orig_5c, "StarryMode orig_5c mismatch"
-    dex[code_ins_base + 0x0c : code_ins_base + 0x34] = tramp
-    dex[code_ins_base + 0x5c : code_ins_base + 0x68] = hook
+    assert bytes(dex[code_ins_base + 0x5c : code_ins_base + 0x6e]) == orig_5c, "StarryMode orig_5c mismatch"
+    dex[code_ins_base + 0x0c : code_ins_base + 0x34] = tramp1
+    dex[code_ins_base + 0x5c : code_ins_base + 0x6e] = tramp2
     dex[12:32] = hashlib.sha1(dex[32:]).digest()
     dex[8:12] = struct.pack("<I", zlib.adler32(dex[12:]) & 0xFFFFFFFF)
     contents["classes.dex"] = bytes(dex)
@@ -285,7 +292,7 @@ def ensure_starry_mode_patch(tree: Path) -> None:
                 zout.writestr(info, contents[info.filename])
         tmp.replace(out_jar)
         os.chmod(out_jar, 0o644)
-        print(f"  [PATCH] {out_jar.relative_to(tree)} (StarryMode guard)")
+        print(f"  [PATCH] {out_jar.relative_to(tree)} (StarryMode v2 guard)")
     for rel in (
         "product/framework/oat/arm64/com.oplus.camera.unit.sdk.odex",
         "product/framework/oat/arm64/com.oplus.camera.unit.sdk.vdex",
@@ -326,13 +333,13 @@ def check(tree: Path) -> None:
         assert md5_file(pd_j) == md5_file(ov_j), f"SDK jar shadow mismatch: {jar}"
     print("  [OK] product & product_overlay SDK jars match")
 
-    # Verify StarryMode.getSurfaceSize guard patch
+    # Verify StarryMode.getSurfaceSize v2 guard patch
     with zipfile.ZipFile(tree / "product/framework/com.oplus.camera.unit.sdk.jar", "r") as z:
         d = z.read("classes.dex")
-    assert d[0x2f95e0 + 0x5c : 0x2f95e0 + 0x60] == bytes.fromhex("2900d9ff"), (
-        "StarryMode.getSurfaceSize patch missing in unit.sdk.jar"
-    )
-    print("  [OK] StarryMode.getSurfaceSize null/empty guard verified")
+    assert d[0x2f95e0 + 0x5c : 0x2f95e0 + 0x6e] == bytes.fromhex(
+        "2900d9ff6e20cf8c74000a00321088002843"
+    ), "StarryMode.getSurfaceSize v2 patch missing in unit.sdk.jar"
+    print("  [OK] StarryMode.getSurfaceSize v2 RAW-size guard verified")
 
     # Verify verbose camera log spam prop is removed
     bp = (tree / "my_product/build.prop").read_text(encoding="utf-8")

@@ -87,11 +87,10 @@ After rebuilding `my_product.img` and `odm.img` and flashing, you can remove the
 1. **Removed verbose camera log spam (`my_product/build.prop`):**
    - Deleted `persist.sys.camera.enable.all.log.in.pre=app,unit,aps` (not present in GT 2 Pro stock).
    - Eliminates ~9,000+ `IPU_BaseProcessUnitSDK` log lines per session, reducing CPU/IO overhead while opening the camera and switching filters.
-2. **Patched `Starry Mode` crash (`com.oplus.camera.unit.sdk.jar`):**
+2. **Patched `Starry Mode` crash & RAW size (`com.oplus.camera.unit.sdk.jar`):**
    - Fixed `com.oplus.ocs.camera.producer.mode.StarryMode.getSurfaceSize` (`classes.dex`, code base `0x2f95e0`) which threw `IndexOutOfBoundsException` when `config.getPictureSurfaces()` was empty.
-   - Zero-shift in-place bytecode trampoline reuses the debug log slot (`+0x0c..+0x34`) to guard both `null` and `isEmpty()`, falling back to `Pair(mPreviewSize, mPreviewSize)` (`+0x0f2`).
-   - Applied to **both** `product/framework/` and `my_product/product_overlay/framework/`, with stale `com.oplus.camera.unit.sdk.{odex,vdex}` moved to `v2/50_patches/pre129_cam1702/`.
-   - Original unpatched jars are backed up in `v2/50_patches/pre129_cam1702/`.
+   - Zero-shift in-place two-part bytecode trampoline (`v2`, MD5 `a60c726c8a600cb6f49c529089d8001b`): guards `null` and `isEmpty()`, checks `surfaceType.charAt(0) == 'r'` (`raw_output`, `raw16_output`, `reprocess_input`) to route to `+0x178` (`getSizeByFormat(cameraId, 4/3, 32)` → real RAW size), and routes `preview`/`capture` to `+0x0f2` (`Pair(mPreviewSize, mPreviewSize)`).
+   - **Live-verified working on GT 2 Pro (`2ddcd81c`)**; applied to **both** `product/framework/` and `my_product/product_overlay/framework/` in `v2.2` and `v2.3` trees, with stale `com.oplus.camera.unit.sdk.{odex,vdex}` moved to `v2/50_patches/pre129_cam1702/`.
 3. **One-time native AOT `speed` compilation (`gt2pro_runtime.sh`):**
    - Added a version-stamped background `cmd package compile -m speed com.oplus.camera` in `v2/50_patches/bake_src/gt2pro_runtime.sh` (synced to `v2/30_tree/system_ext/bin/gt2pro_runtime.sh`), replacing the KSU module's `service.sh`.
 4. **`libODNN.so` added (`odm/lib64/`):**

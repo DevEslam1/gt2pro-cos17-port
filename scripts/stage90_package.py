@@ -44,14 +44,14 @@ BACKUP_VB = ROM / "kernels/wild-510/device_backup/vendor_boot_a.img"  # stage20
 OUT = ROM / "v2/40_out"
 OUT_IMGS = OUT / "images"
 INSTALLER = ROM / "work/out"
-ZIP = ROM / "ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip"
+ZIP = ROM / "releases/ColorOS17.0.1.201_RMX3301_GT2Pro_Port_v2.2.zip"
 
 MKFS = ROM / "tools/bin/mkfs.erofs"
 FSCK = ROM / "tools/bin/fsck.erofs"
 DUMP = ROM / "tools/bin/dump.erofs"
 
 WILD_BOOT = ROM / "kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img"
-OFOX_RECOVERY = ROM / "OrangeFox-R12.1_A17_ColorOS-ferrarri.img"
+OFOX_RECOVERY = ROM / "inputs/recovery/OrangeFox-R12.1_A17_ColorOS-ferrarri.img"
 
 SUPER_SIZE = 11274289152
 SUPER_GROUP_LIMIT = 11270094848
