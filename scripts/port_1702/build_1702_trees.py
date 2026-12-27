@@ -615,7 +615,7 @@ def step_my_product() -> None:
             if "touch_idle" in obj:
                 obj["adfr_enable"] = True
                 obj["hw_enable"] = True
-                obj["sw_enable"] = True
+                obj["sw_enable"] = False
                 obj["darkmode_enable"] = True
                 obj["timeout"] = 2000
                 obj["hw_nit_limit"] = -1
