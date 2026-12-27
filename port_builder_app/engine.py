@@ -52,7 +52,20 @@ DEFAULT_DONOR_PATH = (
 )
 DEFAULT_BASE_PORT_PATH = "/run/media/eslam/linux/rom/v2"
 DEFAULT_KERNEL_PATH = "/run/media/eslam/linux/rom/kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img"
-DEFAULT_RECOVERY_PATH = "/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.1_A17_ColorOS-ferrarri.img"
+def _newest_in_dir(directory: Path, exts: tuple[str, ...], fallback: str) -> str:
+    if directory.is_dir():
+        cands = [p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in exts]
+        if cands:
+            cands.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            return str(cands[0])
+    return fallback
+
+
+DEFAULT_RECOVERY_PATH = _newest_in_dir(
+    ROM_ROOT / "inputs/recovery",
+    (".img", ".zip"),
+    "/run/media/eslam/linux/rom/v2/40_out/images/recovery.img",
+)
 DEFAULT_COLORLAB_PATH = "/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.2.apk"
 DEFAULT_PUI_INSTALLER_PATH = "/run/media/eslam/linux/rom/inputs/addons/PUIInstaller-3.8.90-magisk.zip"
 DEFAULT_CAMERA_LIBS_ZIP = "/run/media/eslam/linux/rom/inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip"

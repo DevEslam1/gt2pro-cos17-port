@@ -109,6 +109,11 @@ def load_profile() -> dict[str, Any]:
                 base.update(saved)
         except Exception:
             pass
+    # Auto-heal stale recovery/addon paths if user replaced the file in inputs/
+    for key in ("recovery_path", "kernel_path", "colorlab_path", "pui_installer_path", "camera_libs_zip"):
+        val = base.get(key)
+        if val and not Path(val).exists() and defaults.get(key) and Path(defaults[key]).exists():
+            base[key] = defaults[key]
     return base
 
 

@@ -4,7 +4,7 @@
   "base_port_path": "/run/media/eslam/linux/rom/v2",
   "base_pack_path": "/run/media/eslam/Data/gt2pro_base_pack.tar.zst",
   "kernel_path": "/run/media/eslam/linux/rom/kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img",
-  "recovery_path": "/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.1_A17_ColorOS-ferrarri.img",
+  "recovery_path": "/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.0_261227_A17-ColorOS-AOSP-Unofficial-ferrarri.img",
   "colorlab_path": "/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.2.apk",
   "pui_installer_path": "/run/media/eslam/linux/rom/inputs/addons/PUIInstaller-3.8.90-magisk.zip",
   "camera_libs_zip": "/run/media/eslam/linux/rom/inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip",
