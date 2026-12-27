@@ -2087,11 +2087,27 @@ class PortBuilderJob:
                 _copy_any(src, tree_dir / "my_product" / rel)
 
         if self.options["use_gt2_adfr2_vrr"]:
-            vrr_src = self.stock_path / "my_product/etc/oplus_vrr_config.json"
-            if not vrr_src.is_file():
-                vrr_src = old_tree / "my_product/etc/oplus_vrr_config.json"
-            if vrr_src.is_file():
-                _copy_any(vrr_src, tree_dir / "my_product/etc/oplus_vrr_config.json")
+            # Use ColorOS 17 VRR config (hw_enable=true so LTPO 1-120Hz works!) and raise
+            # the low-brightness floor to 60Hz (<400/4095) to eliminate OLED dark-gray flicker.
+            vrr_dst = tree_dir / "my_product/etc/oplus_vrr_config.json"
+            vrr_src = old_tree / "my_product/etc/oplus_vrr_config.json"
+            if not vrr_dst.is_file() and vrr_src.is_file():
+                _copy_any(vrr_src, vrr_dst)
+            if vrr_dst.is_file():
+                try:
+                    vrr_data = json.loads(vrr_dst.read_text(encoding="utf-8"))
+                    safe_curve = ["400:60", "600:10", "800:5", "1000:1"]
+                    for obj in vrr_data:
+                        if isinstance(obj, dict) and "sa_backlight_strategy" in obj:
+                            for entry in obj["sa_backlight_strategy"]:
+                                if entry.get("fps") in (120, 60):
+                                    entry["list"] = list(safe_curve)
+                        if isinstance(obj, dict) and "hw_enable" in obj:
+                            obj["hw_enable"] = True
+                    vrr_dst.write_text(json.dumps(vrr_data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+                    self.log("info", "  [VRR/LTPO] Patched oplus_vrr_config.json (hw_enable=true, low-brightness floor=60Hz)")
+                except Exception as exc:
+                    self.log("warn", f"  [VRR/LTPO] Could not patch oplus_vrr_config.json: {exc}")
 
         for sub in ("lib64", "lib"):
             od, nd = old_tree / "my_product" / sub, tree_dir / "my_product" / sub
