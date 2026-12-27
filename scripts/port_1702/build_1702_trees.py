@@ -604,16 +604,25 @@ def step_my_product() -> None:
         copy_any(vrr_src, vrr_dst)
     if vrr_dst.is_file():
         vrr_data = json.loads(vrr_dst.read_text(encoding="utf-8"))
-        safe_curve = ["400:60", "600:10", "800:5", "1000:1"]
+        safe_curve = ["400:30", "600:10", "800:5", "1000:1"]
         for obj in vrr_data:
-            if isinstance(obj, dict) and "sa_backlight_strategy" in obj:
+            if not isinstance(obj, dict):
+                continue
+            if "sa_backlight_strategy" in obj:
                 for entry in obj["sa_backlight_strategy"]:
                     if entry.get("fps") in (120, 60):
                         entry["list"] = list(safe_curve)
-            if isinstance(obj, dict) and "adfr_enable" in obj:
+            if "touch_idle" in obj:
                 obj["adfr_enable"] = True
-            if isinstance(obj, dict) and "hw_enable" in obj:
-                obj["hw_enable"] = False
+                obj["hw_enable"] = True
+                obj["sw_enable"] = True
+                obj["darkmode_enable"] = True
+                obj["timeout"] = 2000
+                obj["hw_nit_limit"] = -1
+                obj["hw_brightness_limit"] = 400
+                obj["lowest_rate"] = 30
+                if isinstance(obj.get("blacklist"), list):
+                    obj["blacklist"] = [x for x in obj["blacklist"] if x != "com.android.settings"]
         vrr_dst.write_text(json.dumps(vrr_data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
 
     # Missing SM8450 / camera libs
