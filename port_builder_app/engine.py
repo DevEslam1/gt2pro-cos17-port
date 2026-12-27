@@ -104,6 +104,8 @@ DEFAULT_OPTIONS: dict[str, bool] = {
     "egypt_carriers": True,
     "include_colorlab": True,
     "include_pui_installer": True,
+    "reuse_extracted_donor": True,
+    "cleanup_work_after_build": False,
     "skip_zip": False,
 }
 
@@ -248,6 +250,89 @@ def get_host_disks() -> list[dict[str, Any]]:
         except OSError:
             continue
     return disks
+
+
+WORK_TEMP_TARGETS = ("tree", "donor_images", "stock_images", "patches", "out_images", "boot.img", "recovery.img")
+
+
+def _path_size_bytes(p: Path) -> int:
+    if p.is_file() or p.is_symlink():
+        try:
+            return p.lstat().st_size
+        except OSError:
+            return 0
+    total = 0
+    for root, _dirs, files in os.walk(p):
+        for fn in files:
+            fp = Path(root) / fn
+            try:
+                if not fp.is_symlink():
+                    total += fp.stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def get_work_dir_usage(work_dir: str | Path) -> dict[str, Any]:
+    wd = Path(work_dir)
+    breakdown: dict[str, float] = {}
+    total_bytes = 0
+    if wd.is_dir():
+        for name in WORK_TEMP_TARGETS:
+            p = wd / name
+            if p.exists():
+                sz = _path_size_bytes(p)
+                total_bytes += sz
+                breakdown[name] = round(sz / (1024 ** 3), 2)
+        for p in wd.glob("pb_*"):
+            sz = _path_size_bytes(p)
+            total_bytes += sz
+            breakdown[p.name] = round(sz / (1024 ** 3), 2)
+    free_gb = round(shutil.disk_usage(wd.parent if not wd.exists() else wd).free / (1024 ** 3), 2) if wd.parent.exists() else 0.0
+    return {
+        "ok": True,
+        "work_dir": str(wd),
+        "total_bytes": total_bytes,
+        "total_gb": round(total_bytes / (1024 ** 3), 2),
+        "breakdown_gb": breakdown,
+        "free_gb": free_gb,
+    }
+
+
+def cleanup_work_dir(work_dir: str | Path, keep_donor_images: bool = False) -> dict[str, Any]:
+    wd = Path(work_dir)
+    if not wd.is_dir():
+        return {"ok": True, "freed_bytes": 0, "freed_gb": 0.0, "removed": [], "free_gb": 0.0}
+    removed: list[str] = []
+    freed_bytes = 0
+    targets = [t for t in WORK_TEMP_TARGETS if not (keep_donor_images and t == "donor_images")]
+    for name in targets:
+        p = wd / name
+        if p.exists():
+            sz = _path_size_bytes(p)
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink(missing_ok=True)
+            freed_bytes += sz
+            removed.append(name)
+    for p in list(wd.glob("pb_*")):
+        sz = _path_size_bytes(p)
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            p.unlink(missing_ok=True)
+        freed_bytes += sz
+        removed.append(p.name)
+    free_gb = round(shutil.disk_usage(wd).free / (1024 ** 3), 2)
+    return {
+        "ok": True,
+        "work_dir": str(wd),
+        "freed_bytes": freed_bytes,
+        "freed_gb": round(freed_bytes / (1024 ** 3), 2),
+        "removed": removed,
+        "free_gb": free_gb,
+    }
 
 
 def get_defaults() -> dict[str, Any]:
@@ -1486,17 +1571,70 @@ class PortBuilderJob:
         if donor["kind"] == "zip":
             donor_imgs = self.work_dir / "donor_images"
             donor_imgs.mkdir(parents=True, exist_ok=True)
-            self.log("info", f"  Extracting {len(DONOR_EXTRACT_PARTS)} partitions via payload-dumper-go ({CPU_THREADS} threads)...")
-            self._run_cmd([
-                str(TOOLS_BIN / "payload-dumper-go"),
-                "-c", str(CPU_THREADS),
-                "-p", ",".join(DONOR_EXTRACT_PARTS),
-                "-o", str(donor_imgs),
-                str(self.donor_path),
-            ])
+            stamp_file = donor_imgs / ".donor_stamp.json"
+            zip_stat = self.donor_path.stat()
+            cur_sig = {
+                "source_name": self.donor_path.name,
+                "source_size": zip_stat.st_size,
+                "parts": list(DONOR_EXTRACT_PARTS),
+            }
+
+            reuse_ok = False
+            if self.options.get("reuse_extracted_donor", True):
+                all_valid = True
+                for part in DONOR_EXTRACT_PARTS:
+                    p_img = donor_imgs / f"{part}.img"
+                    if not p_img.is_file() or p_img.stat().st_size == 0:
+                        all_valid = False
+                        break
+                    ok_hdr, _, _ = _validate_img_header(part, p_img)
+                    if not ok_hdr:
+                        all_valid = False
+                        break
+                if all_valid:
+                    if stamp_file.is_file():
+                        try:
+                            saved_sig = json.loads(stamp_file.read_text(encoding="utf-8"))
+                            if (
+                                saved_sig.get("source_name") == cur_sig["source_name"]
+                                and saved_sig.get("source_size") == cur_sig["source_size"]
+                            ):
+                                reuse_ok = True
+                        except Exception:
+                            reuse_ok = False
+                    else:
+                        reuse_ok = True
+                        stamp_file.write_text(json.dumps(cur_sig, indent=2), encoding="utf-8")
+
+            if reuse_ok:
+                self.log(
+                    "info",
+                    f"  [SMART REUSE] Verified {len(DONOR_EXTRACT_PARTS)}/{len(DONOR_EXTRACT_PARTS)} valid donor .img files in {donor_imgs} — skipping payload-dumper-go!",
+                )
+            else:
+                for old_f in list(donor_imgs.glob("*.img")):
+                    old_f.unlink(missing_ok=True)
+                stamp_file.unlink(missing_ok=True)
+                self.log("info", f"  Extracting {len(DONOR_EXTRACT_PARTS)} partitions via payload-dumper-go ({CPU_THREADS} threads)...")
+                self._run_cmd([
+                    str(TOOLS_BIN / "payload-dumper-go"),
+                    "-c", str(CPU_THREADS),
+                    "-p", ",".join(DONOR_EXTRACT_PARTS),
+                    "-o", str(donor_imgs),
+                    str(self.donor_path),
+                ])
+                stamp_file.write_text(json.dumps(cur_sig, indent=2), encoding="utf-8")
         else:
             donor_imgs = self.donor_path
-            self.log("info", f"  Using existing donor images directory: {donor_imgs}")
+            self.log("info", f"  [SMART REUSE] Verifying pre-extracted donor images directory: {donor_imgs}")
+            for part in DONOR_EXTRACT_PARTS:
+                p_img = donor_imgs / f"{part}.img"
+                if not p_img.is_file():
+                    raise RuntimeError(f"Missing pre-extracted donor image: {p_img}")
+                ok_hdr, detail, _ = _validate_img_header(part, p_img)
+                if not ok_hdr:
+                    raise RuntimeError(f"Corrupt pre-extracted donor image {part}.img: {detail}")
+            self.log("info", f"  [SMART REUSE] All {len(DONOR_EXTRACT_PARTS)} pre-extracted donor images verified OK!")
 
         if tree_dir.exists():
             shutil.rmtree(tree_dir)
@@ -2719,6 +2857,12 @@ class PortBuilderJob:
             f"  [DONE] {self.output_zip} ({self.output_zip.stat().st_size / 1024**3:.3f} GiB, "
             f"{n_entries} entries, SHA-256: {digest[:16]}...)",
         )
+        if self.options.get("cleanup_work_after_build", False):
+            cl = cleanup_work_dir(self.work_dir, keep_donor_images=False)
+            self.log(
+                "info",
+                f"  [CLEANUP] Freed {cl['freed_gb']} GiB from {self.work_dir} (disk free now: {cl['free_gb']} GiB)",
+            )
         self._set_step("package_zip", "done", 100)
 
     def run(self) -> dict[str, Any]:

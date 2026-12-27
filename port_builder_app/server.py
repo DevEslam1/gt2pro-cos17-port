@@ -58,8 +58,10 @@ from engine import (  # noqa: E402
     PIPELINE_STEPS,
     SUPER_GROUP_LIMIT,
     PortBuilderJob,
+    cleanup_work_dir,
     fetch_github_release,
     get_defaults,
+    get_work_dir_usage,
     inspect_inputs,
     utc_now_iso,
 )
@@ -370,6 +372,9 @@ class PortBuilderHandler(BaseHTTPRequestHandler):
         elif path == "/api/device/status":
             imgs_dir = qs.get("images_dir", [None])[0]
             self._send_json(get_device_status(imgs_dir))
+        elif path == "/api/work/usage":
+            wd = qs.get("work_dir", [DEFAULT_WORK_DIR])[0]
+            self._send_json(get_work_dir_usage(wd))
         elif path == "/api/browse":
             browse_path = qs.get("path", [None])[0]
             self._send_json(browse_directory(browse_path))
@@ -443,6 +448,11 @@ class PortBuilderHandler(BaseHTTPRequestHandler):
             imgs_dir = body.get("images_dir")
             reboot_after = bool(body.get("reboot_after", False))
             res = flash_partitions(parts, images_dir=imgs_dir, reboot_after=reboot_after, on_log=MANAGER._on_log)
+            self._send_json(res, HTTPStatus.OK)
+        elif path == "/api/work/cleanup":
+            wd = body.get("work_dir") or DEFAULT_WORK_DIR
+            keep_donor = bool(body.get("keep_donor_images", False))
+            res = cleanup_work_dir(wd, keep_donor_images=keep_donor)
             self._send_json(res, HTTPStatus.OK)
         else:
             self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)

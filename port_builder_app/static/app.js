@@ -76,6 +76,18 @@
       defaultVal: true,
     },
     {
+      key: "reuse_extracted_donor",
+      title: "إعادة استخدام الدونر المفكوك (Smart Reuse)",
+      desc: "التحقق من صور الدونر المفكوكة مسبقاً واستخدامها مباشرة بدون إعادة فك وتوفير الوقت والمساحة",
+      defaultVal: true,
+    },
+    {
+      key: "cleanup_work_after_build",
+      title: "تنظيف ملفات العمل تلقائياً بعد البناء",
+      desc: "مسح ملفات العمل المؤقتة تلقائياً فور نجاح الـ ZIP لتوفير ~12-15 GB من القرص",
+      defaultVal: false,
+    },
+    {
       key: "skip_zip",
       title: "تخطي إنشاء ملف ZIP",
       desc: "تجهيز صور EROFS فقط بدون ضغط ملف الفلاش النهائي",
@@ -1356,6 +1368,50 @@
     if ($("btnRunHealth")) $("btnRunHealth").addEventListener("click", runDeviceHealthCheck);
     if ($("btnRunPostFlash")) $("btnRunPostFlash").addEventListener("click", runDevicePostFlash);
     if ($("btnFlashSelected")) $("btnFlashSelected").addEventListener("click", flashSelectedPartitions);
+    if ($("btnCleanupWork")) $("btnCleanupWork").addEventListener("click", runWorkCleanup);
+  }
+
+  async function refreshWorkUsage() {
+    const el = $("workUsageGb");
+    if (!el) return;
+    try {
+      const wd = ($("workDir")?.value || "").trim();
+      const q = wd ? `?work_dir=${encodeURIComponent(wd)}` : "";
+      const res = await fetch(`/api/work/usage${q}`);
+      const data = await res.json();
+      if (data.ok) {
+        el.textContent = `${data.total_gb} GB`;
+      }
+    } catch (_) {}
+  }
+
+  async function runWorkCleanup() {
+    const wd = ($("workDir")?.value || "").trim();
+    const curGb = $("workUsageGb")?.textContent || "-- GB";
+    if (!window.confirm(`مسح ملفات العمل المؤقتة (${curGb}) لتوفير المساحة؟\n(لن يتم مسح ملف البورت النهائي ZIP ولا Base Pack)`)) {
+      return;
+    }
+    const btn = $("btnCleanupWork");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch("/api/work/cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ work_dir: wd || undefined, keep_donor_images: false }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`تم توفير ${data.freed_gb} GB (المساحة الحرة الآن: ${data.free_gb} GB)`);
+        if ($("diskFreeText") && data.free_gb) $("diskFreeText").textContent = `${data.free_gb} GB`;
+        await refreshWorkUsage();
+      } else {
+        showToast("تعذر تنظيف مجلد العمل");
+      }
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function syncQuickStrip() {
@@ -1620,6 +1676,7 @@
     await runInspect(true);
     syncQuickStrip();
     refreshBasePackStatus();
+    refreshWorkUsage();
     if ($("btnInspect")) {
       $("btnInspect").addEventListener("click", () => setTimeout(syncQuickStrip, 800));
     }
