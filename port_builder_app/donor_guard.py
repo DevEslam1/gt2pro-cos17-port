@@ -220,21 +220,21 @@ def scan_port_guard(
             checks.append(_check("op16_leaks", "تنظيف بقايا OP16 والـ Bloatware", "pass",
                                  "لا توجد بقايا OP16 (25825 / 9000mAh / Omoji / OTA)"))
 
-        # 6. LTPO / VRR config
+        # 6. LTPO / ADFR 2.0 VRR config
         vrr = tree / "my_product/etc/oplus_vrr_config.json"
         if vrr.is_file():
             vrr_txt = vrr.read_text(encoding="utf-8", errors="replace")
             compact_vrr = vrr_txt.replace(" ", "")
-            if '"hw_enable":true' in compact_vrr and '"400:60"' in compact_vrr:
-                checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO (1-120Hz + 60Hz ليلي)", "pass",
-                                     "oplus_vrr_config.json مفعّل hw_enable=true مع عتبة 60Hz للإضاءة المنخفضة"))
-            elif '"hw_enable":true' in compact_vrr:
-                checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO (1-120Hz)", "pass",
-                                     "oplus_vrr_config.json مفعّل hw_enable=true (LTPO شغال)"))
+            if '"adfr_enable":true' in compact_vrr and '"400:60"' in compact_vrr:
+                checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO ADFR 2.0 (60Hz ليلي + 1-120Hz)", "pass",
+                                     "GT2 ADFR 2.0 (adfr_enable=true) مع عتبة 400:60 للإضاءة المنخفضة"))
+            elif '"adfr_enable":true' in compact_vrr:
+                checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO ADFR 2.0", "pass",
+                                     "GT2 ADFR 2.0 (adfr_enable=true) مفعّل"))
             else:
-                checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO (1-120Hz)", "warn",
-                                     "hw_enable=false في oplus_vrr_config.json (قد يوقف هبوط التردد تحت 120Hz على ColorOS 17)",
-                                     "فعّل hw_enable=true مع عتبة 400:60 للإضاءة المنخفضة"))
+                checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO ADFR 2.0", "warn",
+                                     "adfr_enable=false في oplus_vrr_config.json (يوقف هاردوير LTPO على GT2 Pro ويترك auto_counter=0)",
+                                     "استخدم GT2 ADFR 2.0 (adfr_enable=true) مع عتبة 400:60"))
         else:
             checks.append(_check("ltpo_vrr", "ملف الشاشة LTPO / ADFR 2.0", "warn",
                                  "oplus_vrr_config.json غير موجود"))

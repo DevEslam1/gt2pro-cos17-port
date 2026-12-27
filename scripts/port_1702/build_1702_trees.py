@@ -593,11 +593,15 @@ def step_my_product() -> None:
         if src.exists():
             copy_any(src, NEW / "my_product" / rel)
 
-    # Use ColorOS 17 VRR config (hw_enable=true so LTPO 1-120Hz works!) with 60Hz low-brightness floor
-    # (<400/4095) to eliminate dark-gray OLED flicker without disabling LTPO.
+    # GT2 Pro SM8450 uses ADFR 2.0 (adfr_enable=true, hw_enable=false, feature_sa=true, feature_osync=2);
+    # Donor OP16 OSync4 (adfr_enable=false) leaves kernel auto_counter=0 (LTPO dead).
+    # Raise low-brightness floor to 60Hz (<400/4095) to prevent dark-gray OLED flicker.
     vrr_dst = NEW / "my_product/etc/oplus_vrr_config.json"
-    if not vrr_dst.is_file() and (OLD / "my_product/etc/oplus_vrr_config.json").is_file():
-        copy_any(OLD / "my_product/etc/oplus_vrr_config.json", vrr_dst)
+    vrr_src = ROM / "work/unpacked/gt2/my_product/etc/oplus_vrr_config.json"
+    if not vrr_src.is_file():
+        vrr_src = OLD / "my_product/etc/oplus_vrr_config.json"
+    if vrr_src.is_file():
+        copy_any(vrr_src, vrr_dst)
     if vrr_dst.is_file():
         vrr_data = json.loads(vrr_dst.read_text(encoding="utf-8"))
         safe_curve = ["400:60", "600:10", "800:5", "1000:1"]
@@ -606,8 +610,10 @@ def step_my_product() -> None:
                 for entry in obj["sa_backlight_strategy"]:
                     if entry.get("fps") in (120, 60):
                         entry["list"] = list(safe_curve)
+            if isinstance(obj, dict) and "adfr_enable" in obj:
+                obj["adfr_enable"] = True
             if isinstance(obj, dict) and "hw_enable" in obj:
-                obj["hw_enable"] = True
+                obj["hw_enable"] = False
         vrr_dst.write_text(json.dumps(vrr_data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
 
     # Missing SM8450 / camera libs

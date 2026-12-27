@@ -2154,11 +2154,14 @@ class PortBuilderJob:
                 _copy_any(src, tree_dir / "my_product" / rel)
 
         if self.options["use_gt2_adfr2_vrr"]:
-            # Use ColorOS 17 VRR config (hw_enable=true so LTPO 1-120Hz works!) and raise
-            # the low-brightness floor to 60Hz (<400/4095) to eliminate OLED dark-gray flicker.
+            # GT2 Pro SM8450 has mVrrSupported=false (no OP16 OSync4 VRR); its real hardware LTPO
+            # ONLY runs via ADFR 2.0 (adfr_enable=true, hw_enable=false, feature_sa=true, feature_osync=2).
+            # Raise low-brightness floor in sa_backlight_strategy to 60Hz (<400/4095) to prevent OLED flicker.
             vrr_dst = tree_dir / "my_product/etc/oplus_vrr_config.json"
-            vrr_src = old_tree / "my_product/etc/oplus_vrr_config.json"
-            if not vrr_dst.is_file() and vrr_src.is_file():
+            vrr_src = self.stock_path / "my_product/etc/oplus_vrr_config.json"
+            if not vrr_src.is_file():
+                vrr_src = old_tree / "my_product/etc/oplus_vrr_config.json"
+            if vrr_src.is_file():
                 _copy_any(vrr_src, vrr_dst)
             if vrr_dst.is_file():
                 try:
@@ -2169,10 +2172,12 @@ class PortBuilderJob:
                             for entry in obj["sa_backlight_strategy"]:
                                 if entry.get("fps") in (120, 60):
                                     entry["list"] = list(safe_curve)
+                        if isinstance(obj, dict) and "adfr_enable" in obj:
+                            obj["adfr_enable"] = True
                         if isinstance(obj, dict) and "hw_enable" in obj:
-                            obj["hw_enable"] = True
+                            obj["hw_enable"] = False
                     vrr_dst.write_text(json.dumps(vrr_data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
-                    self.log("info", "  [VRR/LTPO] Patched oplus_vrr_config.json (hw_enable=true, low-brightness floor=60Hz)")
+                    self.log("info", "  [VRR/LTPO] Patched GT2 ADFR 2.0 oplus_vrr_config.json (adfr_enable=true, 60Hz low-brightness floor)")
                 except Exception as exc:
                     self.log("warn", f"  [VRR/LTPO] Could not patch oplus_vrr_config.json: {exc}")
 
