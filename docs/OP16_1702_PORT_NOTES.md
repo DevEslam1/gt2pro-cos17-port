@@ -60,6 +60,21 @@
   2. إرجاع `SystemUI.apk` الأصلية بتوقيع OPPO الأصلي (`102,295,296 B`).
   3. في حالة الـ dirty flash فوق `v2.2`: تحديث `com.android.systemui` و`android.uid.systemui` في `/data/system/packages.xml` من `cert index="22"` إلى **`cert index="0"`** (توقيع OPPO الأصلي) باستخدام `abx2xml`/`xml2abx` (وبعدها `chown system:system` و`chmod 660` و`restorecon`).
 
+### 5. عناوين `Display & Brightness` ملخبطة في Settings (`Gt2ExtraSmallDisplayOverlay`)
+- **السبب:** أوفرلاي `product/overlay/Gt2ExtraSmallDisplayOverlay.apk` كان مبنياً على `Settings.apk` الخاص بـ 17.0.1 بأرقام موارد ثابتة (`@0x7f1511ec`) اتغيرت في 17.0.2.
+- **الحل:** إزالة `Gt2ExtraSmallDisplayOverlay` نهائياً من `product/overlay/` ومنعه في `engine.py` و`build_1702_trees.py` و`donor_guard.py`.
+
+### 6. `ColorLab.apk` في `priv-app` وصلاحيات `enforce`
+- **السبب:** مع `ro.control_privapp_permissions=enforce`، وجود `ColorLab.apk` بدون `system_ext/etc/permissions/privapp-permissions-com.gt2pro.colorlab.xml` يسبب bootloop.
+- **الحل:** توليد `privapp-permissions-com.gt2pro.colorlab.xml` تلقائياً (`WRITE_SECURE_SETTINGS` + `PACKAGE_USAGE_STATS`) + بوابة فحص #10 في `donor_guard.py`.
+
+### 7. تفعيل LTPO (`1–120Hz`) بدون رعشة الإضاءة المنخفضة
+- **السبب:** ملف ستوك GT2 القديم (`ADFR 2.0`, `"hw_enable": false`) عطّل محرك LTPO في ColorOS 17 (`OPlus ADFR Mode: 0`, الشاشة ثابتة `120Hz`). بينما ملف ColorOS 17 الخام ينزل لـ `10Hz` عند إضاءة `31/4095` مما يسبب رعشة رمادي غامق.
+- **الحل:** الإبقاء على ملف ColorOS 17 (`"hw_enable": true`) مع تعديل `sa_backlight_strategy` إلى `["400:60", "600:10", "800:5", "1000:1"]` (`60Hz` مريحة بدون رعشة تحت إضاءة 400، و`10→5→1Hz` فوق 400).
+
+### 8. هوت سبوت `5GHz` في مصر (`EG`)
+- **الحل:** تفعيل استدعاء `hookSoftAp5GBandControl(cl)` في `ColorLab` (`SystemServerHook.init`) لتجاوز `isSoftapInOnly2GRegion()` وتثبيت `5Gband1`.
+
 ---
 
 ## التحقق الحي النهائي (`2ddcd81c`)

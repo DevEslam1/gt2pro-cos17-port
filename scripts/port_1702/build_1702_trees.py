@@ -24,8 +24,8 @@ ROM = Path("/run/media/eslam/linux/rom")
 OLD = ROM / "v2/30_tree"
 NEW = Path("/run/media/eslam/Data/op16_1702_port/tree")
 CAM155 = ROM / "archive/legacy/camera_155_7.006.123"
-COLORLAB_APK = ROM / "ColorLab_v2.1.apk"
-PUI_ZIP = ROM / "PUIInstaller-3.8.90-magisk.zip"
+COLORLAB_APK = ROM / "inputs/addons/ColorLab_v2.2.apk"
+PUI_ZIP = ROM / "inputs/addons/PUIInstaller-3.8.90-magisk.zip"
 APKSIGNER = ROM / "tools/android-build/build-tools/35.0.1/android-15/apksigner"
 
 # Protected CN framework traps in my_region (KNOWN_PITFALLS.md #5) — NEVER touch!
@@ -593,11 +593,22 @@ def step_my_product() -> None:
         if src.exists():
             copy_any(src, NEW / "my_product" / rel)
 
-    # Always use GT2 Pro stock ADFR 2.0 VRR config (hw_enable=false, adfr_enable=true)
-    copy_any(
-        ROM / "work/unpacked/gt2/my_product/etc/oplus_vrr_config.json",
-        NEW / "my_product/etc/oplus_vrr_config.json",
-    )
+    # Use ColorOS 17 VRR config (hw_enable=true so LTPO 1-120Hz works!) with 60Hz low-brightness floor
+    # (<400/4095) to eliminate dark-gray OLED flicker without disabling LTPO.
+    vrr_dst = NEW / "my_product/etc/oplus_vrr_config.json"
+    if not vrr_dst.is_file() and (OLD / "my_product/etc/oplus_vrr_config.json").is_file():
+        copy_any(OLD / "my_product/etc/oplus_vrr_config.json", vrr_dst)
+    if vrr_dst.is_file():
+        vrr_data = json.loads(vrr_dst.read_text(encoding="utf-8"))
+        safe_curve = ["400:60", "600:10", "800:5", "1000:1"]
+        for obj in vrr_data:
+            if isinstance(obj, dict) and "sa_backlight_strategy" in obj:
+                for entry in obj["sa_backlight_strategy"]:
+                    if entry.get("fps") in (120, 60):
+                        entry["list"] = list(safe_curve)
+            if isinstance(obj, dict) and "hw_enable" in obj:
+                obj["hw_enable"] = True
+        vrr_dst.write_text(json.dumps(vrr_data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
 
     # Missing SM8450 / camera libs
     for sub in ("lib64", "lib"):
@@ -698,9 +709,9 @@ def step_product() -> None:
             if "camera" in f.name.lower() or "ocs" in f.name.lower():
                 f.unlink()
 
-    # Copy all GT2 / OMS overlays into /product/overlay (ColorOS 17 OMS scans /product/overlay ONLY)
+    # Copy GT2 / OMS overlays into /product/overlay (ColorOS 17 OMS scans /product/overlay ONLY).
+    # NEVER copy Gt2ExtraSmallDisplayOverlay (compiled for 17.0.1 Settings.apk -> scrambles Display & Brightness on 17.0.2+).
     keep_overlays = {
-        "Gt2ExtraSmallDisplayOverlay",
         "Gt2FpFrameworkOverlay",
         "ContextualSearchOverlay",
         "GmsConfigOverlayCommonEx",
@@ -708,6 +719,9 @@ def step_product() -> None:
     for d in sorted((OLD / "product/overlay").iterdir()):
         if d.name.startswith("SystemUIFingerprintRes") or d.name in keep_overlays:
             copy_any(d, NEW / "product/overlay" / d.name)
+    stale_disp_ovl = NEW / "product/overlay/Gt2ExtraSmallDisplayOverlay"
+    if stale_disp_ovl.exists():
+        shutil.rmtree(stale_disp_ovl)
 
 
 def patch_softap_1702() -> None:
@@ -831,7 +845,7 @@ def step_system_ext() -> None:
         for f in (OLD / "system_ext/etc/permissions").glob(pat):
             copy_any(f, NEW / "system_ext/etc/permissions" / f.name)
 
-    # Install latest ColorLab v2.1 APK (dropping stale oat)
+    # Install latest ColorLab APK + mandatory privapp-permissions allowlist (dropping stale oat)
     if COLORLAB_APK.is_file():
         cl_dir = NEW / "system_ext/priv-app/ColorLab"
         cl_dir.mkdir(parents=True, exist_ok=True)
@@ -839,6 +853,19 @@ def step_system_ext() -> None:
         (cl_dir / "ColorLab.apk").chmod(0o644)
         if (cl_dir / "oat").exists():
             shutil.rmtree(cl_dir / "oat")
+        cl_perm = NEW / "system_ext/etc/permissions/privapp-permissions-com.gt2pro.colorlab.xml"
+        cl_perm.parent.mkdir(parents=True, exist_ok=True)
+        cl_perm.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<permissions>\n'
+            '    <privapp-permissions package="com.gt2pro.colorlab">\n'
+            '        <permission name="android.permission.WRITE_SECURE_SETTINGS"/>\n'
+            '        <permission name="android.permission.PACKAGE_USAGE_STATS"/>\n'
+            '    </privapp-permissions>\n'
+            '</permissions>\n',
+            encoding="utf-8",
+        )
+        cl_perm.chmod(0o644)
 
     # Install PUI Installer 3.8.90 (PackageInstaller.apk + privapp-permissions-pui.xml, dropping stale oat)
     if PUI_ZIP.is_file():
