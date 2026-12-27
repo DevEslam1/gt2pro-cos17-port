@@ -899,38 +899,22 @@ def step_system_ext() -> None:
         )
         cl_perm.chmod(0o644)
 
-    # Install PUI Installer side-by-side as com.google.android.packageinstaller (PUIInstaller.apk)
-    # while PRESERVING stock OppoPackageInstaller (com.android.packageinstaller) so launcher uninstall works!
+    # Install PUI Installer as user del-app (my_stock/del-app/PUIInstaller) while PRESERVING
+    # stock OppoPackageInstaller as the ONLY system priv-app installer (Android 17 enforces exactly one).
+    stale_sys_pui = NEW / "system_ext/priv-app/PUIInstaller"
+    if stale_sys_pui.exists():
+        shutil.rmtree(stale_sys_pui)
+    stale_pui_perm = NEW / "system_ext/etc/permissions/privapp-permissions-pui.xml"
+    if stale_pui_perm.exists():
+        stale_pui_perm.unlink()
     if PUI_ZIP.is_file():
-        pui_dir = NEW / "system_ext/priv-app/PUIInstaller"
+        pui_dir = NEW / "my_stock/del-app/PUIInstaller"
         pui_dir.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(PUI_ZIP) as zf:
             names = set(zf.namelist())
             src_member = "files/GooglePackageInstaller.apk" if "files/GooglePackageInstaller.apk" in names else "files/PackageInstaller.apk"
             (pui_dir / "PUIInstaller.apk").write_bytes(zf.read(src_member))
             (pui_dir / "PUIInstaller.apk").chmod(0o644)
-        perm_dst = NEW / "system_ext/etc/permissions/privapp-permissions-pui.xml"
-        perm_dst.parent.mkdir(parents=True, exist_ok=True)
-        perm_dst.write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\n'
-            '<permissions>\n'
-            '    <privapp-permissions package="com.google.android.packageinstaller">\n'
-            '        <permission name="android.permission.INSTALL_PACKAGES"/>\n'
-            '        <permission name="android.permission.DELETE_PACKAGES"/>\n'
-            '        <permission name="android.permission.READ_INSTALL_SESSIONS"/>\n'
-            '        <permission name="android.permission.INSTALL_TEST_ONLY_PACKAGE"/>\n'
-            '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
-            '        <permission name="android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE"/>\n'
-            '    </privapp-permissions>\n'
-            '    <privapp-permissions package="com.android.packageinstaller">\n'
-            '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
-            '    </privapp-permissions>\n'
-            '</permissions>\n',
-            encoding="utf-8",
-        )
-        perm_dst.chmod(0o644)
-        if (pui_dir / "oat").exists():
-            shutil.rmtree(pui_dir / "oat")
 
     dc_sh = NEW / "system_ext/bin/gt2pro_display_color.sh"
     assert dc_sh.is_file() and 'LAST="off"' in dc_sh.read_text(encoding="utf-8")

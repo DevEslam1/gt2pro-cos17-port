@@ -2568,11 +2568,18 @@ class PortBuilderJob:
             )
             self.log("info", f"  [COLORLAB] Installed {self.colorlab_path.name} + privapp-permissions-com.gt2pro.colorlab.xml")
 
-        # Install PUI Installer side-by-side as com.google.android.packageinstaller (PUIInstaller.apk)
-        # while PRESERVING stock OppoPackageInstaller.apk (com.android.packageinstaller) so ColorOS
-        # Launcher uninstall keeps working natively! Full privapp-permissions allowlist prevents enforce bootloop.
+        # Install PUI Installer as a user-space del-app (my_stock/del-app/PUIInstaller) while PRESERVING
+        # stock OppoPackageInstaller (com.android.packageinstaller) as the ONLY system priv-app installer!
+        # Android 17 PackageManagerService.getRequiredInstallerLPr() crashes with "There must be exactly
+        # one installer" if two FLAG_SYSTEM installers exist in system_ext/priv-app/.
+        stale_sys_pui = tree_dir / "system_ext/priv-app/PUIInstaller"
+        if stale_sys_pui.exists():
+            shutil.rmtree(stale_sys_pui)
+        stale_pui_perm = tree_dir / "system_ext/etc/permissions/privapp-permissions-pui.xml"
+        if stale_pui_perm.exists():
+            stale_pui_perm.unlink()
         if self.options.get("include_pui_installer", True) and self.pui_installer_path.is_file():
-            pui_dir = tree_dir / "system_ext/priv-app/PUIInstaller"
+            pui_dir = tree_dir / "my_stock/del-app/PUIInstaller"
             pui_dir.mkdir(parents=True, exist_ok=True)
             installed_pui = False
             if self.pui_installer_path.suffix.lower() == ".apk":
@@ -2581,8 +2588,6 @@ class PortBuilderJob:
             else:
                 with zipfile.ZipFile(self.pui_installer_path, "r") as zf:
                     names = set(zf.namelist())
-                    # Prefer GooglePackageInstaller.apk (com.google.android.packageinstaller) so it coexists
-                    # with stock OppoPackageInstaller (com.android.packageinstaller) without breaking launcher uninstall.
                     src_member = (
                         "files/GooglePackageInstaller.apk"
                         if "files/GooglePackageInstaller.apk" in names
@@ -2593,31 +2598,9 @@ class PortBuilderJob:
                             shutil.copyfileobj(src, dst, 1 << 20)
                         installed_pui = True
             if installed_pui:
-                perm_dst = tree_dir / "system_ext/etc/permissions/privapp-permissions-pui.xml"
-                perm_dst.parent.mkdir(parents=True, exist_ok=True)
-                perm_dst.write_text(
-                    '<?xml version="1.0" encoding="utf-8"?>\n'
-                    '<permissions>\n'
-                    '    <privapp-permissions package="com.google.android.packageinstaller">\n'
-                    '        <permission name="android.permission.INSTALL_PACKAGES"/>\n'
-                    '        <permission name="android.permission.DELETE_PACKAGES"/>\n'
-                    '        <permission name="android.permission.READ_INSTALL_SESSIONS"/>\n'
-                    '        <permission name="android.permission.INSTALL_TEST_ONLY_PACKAGE"/>\n'
-                    '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
-                    '        <permission name="android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE"/>\n'
-                    '    </privapp-permissions>\n'
-                    '    <privapp-permissions package="com.android.packageinstaller">\n'
-                    '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
-                    '    </privapp-permissions>\n'
-                    '</permissions>\n',
-                    encoding="utf-8",
-                )
-                pui_oat = pui_dir / "oat"
-                if pui_oat.is_dir():
-                    shutil.rmtree(pui_oat)
                 self.log(
                     "info",
-                    "  [PUI] Installed side-by-side PUIInstaller (com.google.android.packageinstaller) + preserved stock OppoPackageInstaller for launcher uninstall",
+                    "  [PUI] Installed PUIInstaller as user del-app (my_stock/del-app/PUIInstaller) + preserved stock OppoPackageInstaller (1 system installer rule)",
                 )
             self.log("info", f"  [PUI] Installed {self.pui_installer_path.name} -> OppoPackageInstaller + privapp-permissions-pui.xml")
 
