@@ -31,9 +31,14 @@ fi
         cmd package compile -m speed -f com.oplus.camera 2>&1
     fi
 
-    # 2. Log SystemUI SELinux domain sanity check (should be u:r:platform_app)
+    # 2. Apply Egypt Wi-Fi regulatory code & dual-SIM 5G NR mode (33)
+    settings put global wifi_country_code EG 2>/dev/null || true
+    settings put global preferred_network_mode1 33 2>/dev/null || true
+    settings put global preferred_network_mode2 33 2>/dev/null || true
+
+    # 3. Log SystemUI SELinux domain sanity check (should be u:r:platform_app)
     SUI_LINE="$(ps -AZ | grep 'com.android.systemui$' | head -n 1)"
-    echo "[2/2] SystemUI: ${SUI_LINE:-not running}"
+    echo "[3/3] SystemUI: ${SUI_LINE:-not running}"
 
     echo "$BUILD_ID" > "$MARKER"
     echo "=== Done ==="
