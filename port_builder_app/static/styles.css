@@ -1789,3 +1789,18 @@ input[type="search"]:focus {
   min-height: 62vh;
   max-height: 74vh;
 }
+.diff-preview {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 10px;
+  color: #cbd5e1;
+  font-size: 12px;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.diff-preview.hidden {
+  display: none;
+}

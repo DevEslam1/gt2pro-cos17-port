@@ -66,6 +66,7 @@ from engine import (  # noqa: E402
     utc_now_iso,
 )
 from donor_guard import scan_port_guard  # noqa: E402
+from mini_zip_and_diff import build_mini_patch_zip, generate_donor_diff  # noqa: E402
 from flash_health import (  # noqa: E402
     flash_partitions,
     get_device_status,
@@ -437,6 +438,19 @@ class PortBuilderHandler(BaseHTTPRequestHandler):
             res = scan_port_guard(
                 tree_path=body.get("tree_path"),
                 camera_libs_zip=body.get("camera_libs_zip"),
+            )
+            self._send_json(res, HTTPStatus.OK)
+        elif path == "/api/guard/diff":
+            res = generate_donor_diff(
+                new_tree_path=body.get("new_tree_path"),
+                base_tree_path=body.get("base_tree_path"),
+            )
+            self._send_json(res, HTTPStatus.OK)
+        elif path == "/api/build/mini":
+            res = build_mini_patch_zip(
+                partitions=body.get("partitions") or [],
+                images_dir=body.get("images_dir"),
+                output_zip=body.get("output_zip"),
             )
             self._send_json(res, HTTPStatus.OK)
         elif path == "/api/device/health":

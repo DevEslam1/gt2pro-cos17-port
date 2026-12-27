@@ -76,6 +76,18 @@
       defaultVal: true,
     },
     {
+      key: "auto_fetch_github",
+      title: "سحب آخر PUI Installer من GitHub عند البناء",
+      desc: "تحديث PUI Installer تلقائياً من GitHub قبل التجميع (مع الرجوع للملف المحلي لو مفيش نت)",
+      defaultVal: false,
+    },
+    {
+      key: "vbmeta_disable_verity",
+      title: "تعطيل AVB/Verity في vbmeta (flags=0x3)",
+      desc: "موصى به للـ Clean Flash لضمان الإقلاع بدون مشاكل AVB",
+      defaultVal: false,
+    },
+    {
       key: "reuse_extracted_donor",
       title: "إعادة استخدام الدونر المفكوك (Smart Reuse)",
       desc: "التحقق من صور الدونر المفكوكة مسبقاً واستخدامها مباشرة بدون إعادة فك وتوفير الوقت والمساحة",
@@ -1364,11 +1376,69 @@
     if ($("btnRefreshBasePack")) $("btnRefreshBasePack").addEventListener("click", refreshBasePackStatus);
     if ($("btnBuildBasePack")) $("btnBuildBasePack").addEventListener("click", buildBasePackNow);
     if ($("btnRunGuard")) $("btnRunGuard").addEventListener("click", runDonorGuard);
+    if ($("btnDonorDiff")) $("btnDonorDiff").addEventListener("click", runDonorDiff);
     if ($("btnRefreshDevice")) $("btnRefreshDevice").addEventListener("click", refreshDeviceStatus);
     if ($("btnRunHealth")) $("btnRunHealth").addEventListener("click", runDeviceHealthCheck);
     if ($("btnRunPostFlash")) $("btnRunPostFlash").addEventListener("click", runDevicePostFlash);
     if ($("btnFlashSelected")) $("btnFlashSelected").addEventListener("click", flashSelectedPartitions);
+    if ($("btnBuildMiniZip")) $("btnBuildMiniZip").addEventListener("click", buildMiniPatchZip);
     if ($("btnCleanupWork")) $("btnCleanupWork").addEventListener("click", runWorkCleanup);
+  }
+
+  async function runDonorDiff() {
+    const btn = $("btnDonorDiff");
+    const pre = $("donorDiffPreview");
+    if (btn) btn.disabled = true;
+    showToast("جارٍ مقارنة التحديث وتوليد تقرير الفروقات...");
+    try {
+      const res = await fetch("/api/guard/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`تم توليد التقرير (+${data.added_apps_count} / -${data.removed_apps_count} apps)`);
+        if (pre) {
+          pre.textContent = data.markdown || "";
+          pre.classList.remove("hidden");
+        }
+      } else {
+        showToast(data.error || "تعذر توليد التقرير");
+      }
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function buildMiniPatchZip() {
+    const selected = Array.from(document.querySelectorAll(".flash-part-chk:checked")).map((c) => c.value);
+    if (selected.length === 0) {
+      showToast("اختر بارتشن واحد على الأقل لبناء Mini Patch ZIP");
+      return;
+    }
+    const btn = $("btnBuildMiniZip");
+    if (btn) btn.disabled = true;
+    showToast(`جارٍ ضغط Mini Patch ZIP لـ (${selected.join(", ")})...`);
+    try {
+      const res = await fetch("/api/build/mini", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ partitions: selected }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`تم إنشاء ${data.output_zip} (${data.size_mb} MB) بنجاح!`);
+      } else {
+        showToast(`فشل: ${data.error || "خطأ"}`);
+      }
+    } catch (e) {
+      showToast(`خطأ: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   async function refreshWorkUsage() {

@@ -363,11 +363,15 @@
                 <p class="card-desc">9 بوابات تمنع لوب الـ 96%، كراش SystemUI/Bluetooth، ورعشة الشاشة</p>
               </div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnRunGuard">تشغيل فحص الأمان (9 بوابات)</button>
+            <div class="power-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnDonorDiff">📋 تقرير الفروقات (Changelog)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRunGuard">تشغيل فحص الأمان (10 بوابات)</button>
+            </div>
           </div>
           <div class="card-body">
             <div class="power-info" id="guardSummaryText">اضغط تشغيل لفحص شجرة البورت الحالية قبل التجميع أو التفليش.</div>
             <div class="check-cards-grid" id="guardResultsGrid"></div>
+            <pre class="diff-preview hidden" id="donorDiffPreview" dir="ltr"></pre>
           </div>
         </section>
 
@@ -458,6 +462,7 @@
                 <input type="checkbox" id="chkFlashReboot">
                 <span>إعادة تشغيل بعد الفلاش</span>
               </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBuildMiniZip">📦 بناء Mini Patch ZIP للمحدد</button>
               <button type="button" class="btn btn-primary btn-sm" id="btnFlashSelected">تفليش المحدد</button>
             </div>
           </div>

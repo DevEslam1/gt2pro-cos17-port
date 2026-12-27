@@ -104,10 +104,41 @@ DEFAULT_OPTIONS: dict[str, bool] = {
     "egypt_carriers": True,
     "include_colorlab": True,
     "include_pui_installer": True,
+    "auto_fetch_github": False,
+    "vbmeta_disable_verity": False,
     "reuse_extracted_donor": True,
     "cleanup_work_after_build": False,
     "skip_zip": False,
 }
+
+DEFAULT_BASE_PACK_PATH = Path("/run/media/eslam/Data/gt2pro_base_pack.tar.zst")
+
+
+def _patch_vbmeta_flags_0x3(src_img: Path, dst_img: Path) -> None:
+    """Copy an AVB vbmeta image and set flags (offset 120, uint32 big-endian) to 0x3 (disable verity+verification)."""
+    data = bytearray(src_img.read_bytes())
+    if len(data) >= 124 and data[:4] == b"AVB0":
+        struct.pack_into(">I", data, 120, 3)
+    dst_img.write_bytes(data)
+
+
+def _ensure_base_pack_extracted(work_dir: Path, log_fn: Callable[[str, str], None]) -> Path | None:
+    """Extract gt2pro_base_pack.tar.zst into work_dir/base_pack once if present."""
+    if not DEFAULT_BASE_PACK_PATH.is_file():
+        return None
+    dest = work_dir / "base_pack"
+    if (dest / "manifest.json").is_file() and (dest / "images").is_dir() and (dest / "os_overlay").is_dir():
+        return dest
+    dest.mkdir(parents=True, exist_ok=True)
+    log_fn("info", f"  [BASE PACK] Extracting {DEFAULT_BASE_PACK_PATH.name} -> {dest}...")
+    res = subprocess.run(
+        ["tar", "--use-compress-program=zstd", "-xf", str(DEFAULT_BASE_PACK_PATH), "-C", str(dest)],
+        capture_output=True, text=True,
+    )
+    if res.returncode != 0:
+        log_fn("warn", f"  [BASE PACK] Extract failed: {res.stderr[-200:]}")
+        return None
+    return dest
 
 PIPELINE_STEPS: list[dict[str, str]] = [
     {"id": "validate", "title": "Validate Inputs & Disk Space"},
@@ -1507,6 +1538,14 @@ class PortBuilderJob:
         self._set_step("validate", "running", 5)
         mode = "DRY-RUN" if self.options["dry_run"] else "FULL BUILD"
         self.log("info", f"=== Stage 1/7: Validate Inputs & Disk Space ({mode}) ===")
+        if self.options.get("auto_fetch_github", False) and not self.options.get("dry_run", False):
+            self.log("info", "  [GITHUB] Auto-fetching latest PUI Installer from GitHub...")
+            gh = fetch_github_release("pui_installer")
+            if gh.get("ok") and gh.get("path"):
+                self.pui_installer_path = Path(gh["path"])
+                self.log("info", f"  [GITHUB] Updated PUI Installer -> {self.pui_installer_path.name} ({gh.get('tag', '')})")
+            else:
+                self.log("warn", f"  [GITHUB] Offline/skip ({gh.get('error', 'n/a')}) — using local {self.pui_installer_path.name}")
         info = inspect_inputs(
             str(self.stock_path),
             str(self.donor_path),
@@ -1853,6 +1892,21 @@ class PortBuilderJob:
             shutil.move(str(w_del), str(w_dst))
         elif not w_dst.exists() and (old_tree / "my_stock/priv-app/OppoWeather2").is_dir():
             _copy_any(old_tree / "my_stock/priv-app/OppoWeather2", w_dst)
+        # Extract native arm64-v8a .so libs (e.g. libprivate-constants-v3.so) so priv-app OppoWeather2 never crashes
+        w_apk = w_dst / "OppoWeather2.apk"
+        if w_apk.is_file():
+            w_lib64 = w_dst / "lib/arm64"
+            w_lib64.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(w_apk, "r") as wzf:
+                extracted_w = 0
+                for zn in wzf.namelist():
+                    if zn.startswith("lib/arm64-v8a/") and zn.endswith(".so"):
+                        so_name = Path(zn).name
+                        with wzf.open(zn) as src_so, (w_lib64 / so_name).open("wb") as dst_so:
+                            shutil.copyfileobj(src_so, dst_so)
+                        extracted_w += 1
+            if extracted_w:
+                self.log("info", f"  [WEATHER] Extracted {extracted_w} arm64 native libs for OppoWeather2")
 
         for sub in ("app", "priv-app", "del-app"):
             old_d = old_tree / "my_stock" / sub
@@ -2626,6 +2680,13 @@ class PortBuilderJob:
             p for p in (*REUSE_V2_LOGICAL, *(x for x in PHYSICAL_PARTS if x not in ("boot", "recovery")))
             if not (ready_dir / f"{p}.img").is_file()
         ]
+        # Fallback 1: Standalone GT2Pro Base Pack (gt2pro_base_pack.tar.zst)
+        base_pack_imgs: Path | None = None
+        if missing_ready:
+            bp_dir = _ensure_base_pack_extracted(self.work_dir, self.log)
+            if bp_dir and (bp_dir / "images").is_dir():
+                base_pack_imgs = bp_dir / "images"
+                missing_ready = [p for p in missing_ready if not (base_pack_imgs / f"{p}.img").is_file()]
         stock_imgs_dir: Path | None = None
         if missing_ready and self.stock_path.exists():
             if self.stock_path.is_file() and self.stock_path.suffix.lower() == ".zip":
@@ -2644,6 +2705,8 @@ class PortBuilderJob:
 
         for p in REUSE_V2_LOGICAL:
             cand = ready_dir / f"{p}.img"
+            if not cand.is_file() and base_pack_imgs and (base_pack_imgs / f"{p}.img").is_file():
+                cand = base_pack_imgs / f"{p}.img"
             if not cand.is_file() and stock_imgs_dir and (stock_imgs_dir / f"{p}.img").is_file():
                 cand = stock_imgs_dir / f"{p}.img"
             img_map[p] = cand
@@ -2756,9 +2819,17 @@ class PortBuilderJob:
                     img_map["recovery"] = self.recovery_path
             else:
                 cand = ready_dir / f"{p}.img"
+                if not cand.is_file() and base_pack_imgs and (base_pack_imgs / f"{p}.img").is_file():
+                    cand = base_pack_imgs / f"{p}.img"
                 if not cand.is_file() and stock_imgs_dir and (stock_imgs_dir / f"{p}.img").is_file():
                     cand = stock_imgs_dir / f"{p}.img"
-                img_map[p] = cand
+                if self.options.get("vbmeta_disable_verity", False) and p.startswith("vbmeta") and cand.is_file():
+                    patched_vb = out_imgs / f"{p}.img"
+                    _patch_vbmeta_flags_0x3(cand, patched_vb)
+                    img_map[p] = patched_vb
+                    self.log("info", f"  [VBMETA] Patched {p}.img flags -> 0x3 (AVB/verity disabled for clean flash)")
+                else:
+                    img_map[p] = cand
 
         total = 0
         for part in LOGICAL_PARTS:
