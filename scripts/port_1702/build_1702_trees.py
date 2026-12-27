@@ -233,14 +233,22 @@ def step_my_stock() -> None:
         "priv-app": {"OppoWeather2"},
         "del-app": {"SukiSUNova"},
     }
+    always_remove_stock = {
+        "KeKeUserCenterMember",  # My OnePlus (com.oneplus.member)
+        "heytapbook",            # Books
+        "HeytapBook",
+        "RemoteControl",         # IR Remote (GT2 Pro has no IR blaster)
+        "ConsumerIRApp",
+    }
     for sub in ("app", "priv-app", "del-app"):
         old_d = OLD / "my_stock" / sub
         new_d = NEW / "my_stock" / sub
         old_names = {p.name for p in old_d.iterdir() if p.is_dir()} if old_d.is_dir() else set()
         old_names |= keep_extra.get(sub, set())
+        old_names -= always_remove_stock
         removed = 0
         for p in sorted(new_d.iterdir()):
-            if p.is_dir() and p.name not in old_names:
+            if p.is_dir() and (p.name not in old_names or p.name in always_remove_stock):
                 shutil.rmtree(p)
                 removed += 1
         print(f"  my_stock/{sub}: removed {removed} donor apps")
@@ -826,7 +834,6 @@ def step_system_ext() -> None:
         p.unlink()
 
     for rel in (
-        "priv-app/ChargeLimit",
         "priv-app/DolbyServiceBridge",
         "app/OplusOtaStub",
     ):
@@ -834,16 +841,24 @@ def step_system_ext() -> None:
         if src.is_dir():
             copy_any(src, NEW / "system_ext" / rel)
 
-    # Copy missing Dolby bridge & ChargeLimit sysconfig / default-permissions / permissions (AUDIT_SYSTEM_EXT.md #2-#3)
+    # Copy missing Dolby bridge sysconfig (ChargeLimit & DisplayColor apps intentionally excluded; ColorLab handles both)
     for rel in (
         "etc/sysconfig/dolby_service_bridge.xml",
-        "etc/sysconfig/charge_limit.xml",
-        "etc/default-permissions/gt2pro_charge_limit.xml",
-        "etc/permissions/privapp-permissions-com.gt2pro.chargelimit.xml",
     ):
         src = OLD / "system_ext" / rel
         if src.is_file():
             copy_any(src, NEW / "system_ext" / rel)
+    for obsolete_app in (
+        "priv-app/ChargeLimit",
+        "priv-app/DisplayColor",
+        "etc/sysconfig/charge_limit.xml",
+        "etc/default-permissions/gt2pro_charge_limit.xml",
+        "etc/permissions/privapp-permissions-com.gt2pro.chargelimit.xml",
+        "etc/permissions/privapp-permissions-com.gt2pro.displaycolor.xml",
+    ):
+        ob_p = NEW / "system_ext" / obsolete_app
+        if ob_p.exists():
+            shutil.rmtree(ob_p) if ob_p.is_dir() else ob_p.unlink()
 
     for pattern in ("gt2pro_*", "dolby_*"):
         for f in (OLD / "system_ext/bin").glob(pattern):
@@ -856,8 +871,10 @@ def step_system_ext() -> None:
         p = NEW / "system_ext" / obsolete
         if p.exists():
             p.unlink()
-    for pat in ("*gt2pro*", "*dolby*", "*charge*", "*displaycolor*"):
+    for pat in ("*gt2pro*", "*dolby*"):
         for f in (OLD / "system_ext/etc/permissions").glob(pat):
+            if "chargelimit" in f.name.lower() or "displaycolor" in f.name.lower():
+                continue
             copy_any(f, NEW / "system_ext/etc/permissions" / f.name)
 
     # Install latest ColorLab APK + mandatory privapp-permissions allowlist (dropping stale oat)
@@ -882,17 +899,36 @@ def step_system_ext() -> None:
         )
         cl_perm.chmod(0o644)
 
-    # Install PUI Installer 3.8.90 (PackageInstaller.apk + privapp-permissions-pui.xml, dropping stale oat)
+    # Install PUI Installer side-by-side as com.google.android.packageinstaller (PUIInstaller.apk)
+    # while PRESERVING stock OppoPackageInstaller (com.android.packageinstaller) so launcher uninstall works!
     if PUI_ZIP.is_file():
-        pui_dir = NEW / "system_ext/priv-app/OppoPackageInstaller"
+        pui_dir = NEW / "system_ext/priv-app/PUIInstaller"
         pui_dir.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(PUI_ZIP) as zf:
-            (pui_dir / "OppoPackageInstaller.apk").write_bytes(zf.read("files/PackageInstaller.apk"))
-            (pui_dir / "OppoPackageInstaller.apk").chmod(0o644)
-            perm_dst = NEW / "system_ext/etc/permissions/privapp-permissions-pui.xml"
-            perm_dst.parent.mkdir(parents=True, exist_ok=True)
-            perm_dst.write_bytes(zf.read("privapp-permissions-pui.xml"))
-            perm_dst.chmod(0o644)
+            names = set(zf.namelist())
+            src_member = "files/GooglePackageInstaller.apk" if "files/GooglePackageInstaller.apk" in names else "files/PackageInstaller.apk"
+            (pui_dir / "PUIInstaller.apk").write_bytes(zf.read(src_member))
+            (pui_dir / "PUIInstaller.apk").chmod(0o644)
+        perm_dst = NEW / "system_ext/etc/permissions/privapp-permissions-pui.xml"
+        perm_dst.parent.mkdir(parents=True, exist_ok=True)
+        perm_dst.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<permissions>\n'
+            '    <privapp-permissions package="com.google.android.packageinstaller">\n'
+            '        <permission name="android.permission.INSTALL_PACKAGES"/>\n'
+            '        <permission name="android.permission.DELETE_PACKAGES"/>\n'
+            '        <permission name="android.permission.READ_INSTALL_SESSIONS"/>\n'
+            '        <permission name="android.permission.INSTALL_TEST_ONLY_PACKAGE"/>\n'
+            '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
+            '        <permission name="android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE"/>\n'
+            '    </privapp-permissions>\n'
+            '    <privapp-permissions package="com.android.packageinstaller">\n'
+            '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
+            '    </privapp-permissions>\n'
+            '</permissions>\n',
+            encoding="utf-8",
+        )
+        perm_dst.chmod(0o644)
         if (pui_dir / "oat").exists():
             shutil.rmtree(pui_dir / "oat")
 

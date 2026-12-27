@@ -1921,17 +1921,25 @@ class PortBuilderJob:
             if extracted_w:
                 self.log("info", f"  [WEATHER] Extracted {extracted_w} arm64 native libs for OppoWeather2")
 
+        always_remove_stock = {
+            "KeKeUserCenterMember",  # My OnePlus (com.oneplus.member)
+            "heytapbook",            # Books
+            "HeytapBook",
+            "RemoteControl",         # IR Remote (GT2 Pro has no IR blaster)
+            "ConsumerIRApp",
+        }
         for sub in ("app", "priv-app", "del-app"):
             old_d = old_tree / "my_stock" / sub
             new_d = tree_dir / "my_stock" / sub
             if new_d.is_dir():
                 old_names = {p.name for p in old_d.iterdir() if p.is_dir()} if old_d.is_dir() else set()
+                old_names -= always_remove_stock
                 if sub == "priv-app":
                     old_names.add("OppoWeather2")
                 if sub == "app" and self.options["unblock_ai_apps"]:
                     old_names.add("AIMemory")
                 for p in sorted(new_d.iterdir()):
-                    if p.is_dir() and p.name not in old_names:
+                    if p.is_dir() and (p.name not in old_names or p.name in always_remove_stock):
                         shutil.rmtree(p)
 
         weather_perm = old_tree / "my_stock/etc/permissions/privapp-permissions-com.coloros.weather2.xml"
@@ -2488,17 +2496,24 @@ class PortBuilderJob:
                     p.unlink()
 
         for rel in (
-            "priv-app/ChargeLimit",
-            "priv-app/DisplayColor",
             "priv-app/DolbyServiceBridge",
             "app/OplusOtaStub",
             "etc/sysconfig/dolby_service_bridge.xml",
-            "etc/sysconfig/charge_limit.xml",
-            "etc/default-permissions/gt2pro_charge_limit.xml",
         ):
             src = old_tree / "system_ext" / rel
             if src.exists():
                 _copy_any(src, tree_dir / "system_ext" / rel)
+        for obsolete_app in (
+            "priv-app/ChargeLimit",
+            "priv-app/DisplayColor",
+            "etc/sysconfig/charge_limit.xml",
+            "etc/default-permissions/gt2pro_charge_limit.xml",
+            "etc/permissions/privapp-permissions-com.gt2pro.chargelimit.xml",
+            "etc/permissions/privapp-permissions-com.gt2pro.displaycolor.xml",
+        ):
+            ob_p = tree_dir / "system_ext" / obsolete_app
+            if ob_p.exists():
+                shutil.rmtree(ob_p) if ob_p.is_dir() else ob_p.unlink()
 
         obsolete_bins = {"gt2pro_flashd", "gt2pro_flashd.sh"}
         for pattern in ("gt2pro_*", "dolby_*"):
@@ -2525,8 +2540,10 @@ class PortBuilderJob:
                     'fi\n'
                 )
                 rt_sh.write_text(rt_txt.rstrip("\n") + "\n" + cam_compile_block, encoding="utf-8")
-        for pat in ("*gt2pro*", "*dolby*", "*charge*", "*displaycolor*"):
+        for pat in ("*gt2pro*", "*dolby*"):
             for f in (old_tree / "system_ext/etc/permissions").glob(pat):
+                if "chargelimit" in f.name.lower() or "displaycolor" in f.name.lower():
+                    continue
                 _copy_any(f, tree_dir / "system_ext/etc/permissions" / f.name)
 
         # Install latest ColorLab APK (dropping stale oat) + mandatory privapp-permissions allowlist
@@ -2551,26 +2568,57 @@ class PortBuilderJob:
             )
             self.log("info", f"  [COLORLAB] Installed {self.colorlab_path.name} + privapp-permissions-com.gt2pro.colorlab.xml")
 
-        # Install PUI Installer (PackageInstaller.apk + privapp-permissions-pui.xml, dropping stale oat)
+        # Install PUI Installer side-by-side as com.google.android.packageinstaller (PUIInstaller.apk)
+        # while PRESERVING stock OppoPackageInstaller.apk (com.android.packageinstaller) so ColorOS
+        # Launcher uninstall keeps working natively! Full privapp-permissions allowlist prevents enforce bootloop.
         if self.options.get("include_pui_installer", True) and self.pui_installer_path.is_file():
-            pui_dir = tree_dir / "system_ext/priv-app/OppoPackageInstaller"
+            pui_dir = tree_dir / "system_ext/priv-app/PUIInstaller"
             pui_dir.mkdir(parents=True, exist_ok=True)
+            installed_pui = False
             if self.pui_installer_path.suffix.lower() == ".apk":
-                shutil.copy2(self.pui_installer_path, pui_dir / "OppoPackageInstaller.apk")
+                shutil.copy2(self.pui_installer_path, pui_dir / "PUIInstaller.apk")
+                installed_pui = True
             else:
                 with zipfile.ZipFile(self.pui_installer_path, "r") as zf:
                     names = set(zf.namelist())
-                    if "files/PackageInstaller.apk" in names:
-                        with zf.open("files/PackageInstaller.apk") as src, (pui_dir / "OppoPackageInstaller.apk").open("wb") as dst:
+                    # Prefer GooglePackageInstaller.apk (com.google.android.packageinstaller) so it coexists
+                    # with stock OppoPackageInstaller (com.android.packageinstaller) without breaking launcher uninstall.
+                    src_member = (
+                        "files/GooglePackageInstaller.apk"
+                        if "files/GooglePackageInstaller.apk" in names
+                        else ("files/PackageInstaller.apk" if "files/PackageInstaller.apk" in names else None)
+                    )
+                    if src_member:
+                        with zf.open(src_member) as src, (pui_dir / "PUIInstaller.apk").open("wb") as dst:
                             shutil.copyfileobj(src, dst, 1 << 20)
-                    if "privapp-permissions-pui.xml" in names:
-                        perm_dst = tree_dir / "system_ext/etc/permissions/privapp-permissions-pui.xml"
-                        perm_dst.parent.mkdir(parents=True, exist_ok=True)
-                        with zf.open("privapp-permissions-pui.xml") as src, perm_dst.open("wb") as dst:
-                            shutil.copyfileobj(src, dst, 1 << 20)
-            pui_oat = pui_dir / "oat"
-            if pui_oat.is_dir():
-                shutil.rmtree(pui_oat)
+                        installed_pui = True
+            if installed_pui:
+                perm_dst = tree_dir / "system_ext/etc/permissions/privapp-permissions-pui.xml"
+                perm_dst.parent.mkdir(parents=True, exist_ok=True)
+                perm_dst.write_text(
+                    '<?xml version="1.0" encoding="utf-8"?>\n'
+                    '<permissions>\n'
+                    '    <privapp-permissions package="com.google.android.packageinstaller">\n'
+                    '        <permission name="android.permission.INSTALL_PACKAGES"/>\n'
+                    '        <permission name="android.permission.DELETE_PACKAGES"/>\n'
+                    '        <permission name="android.permission.READ_INSTALL_SESSIONS"/>\n'
+                    '        <permission name="android.permission.INSTALL_TEST_ONLY_PACKAGE"/>\n'
+                    '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
+                    '        <permission name="android.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE"/>\n'
+                    '    </privapp-permissions>\n'
+                    '    <privapp-permissions package="com.android.packageinstaller">\n'
+                    '        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>\n'
+                    '    </privapp-permissions>\n'
+                    '</permissions>\n',
+                    encoding="utf-8",
+                )
+                pui_oat = pui_dir / "oat"
+                if pui_oat.is_dir():
+                    shutil.rmtree(pui_oat)
+                self.log(
+                    "info",
+                    "  [PUI] Installed side-by-side PUIInstaller (com.google.android.packageinstaller) + preserved stock OppoPackageInstaller for launcher uninstall",
+                )
             self.log("info", f"  [PUI] Installed {self.pui_installer_path.name} -> OppoPackageInstaller + privapp-permissions-pui.xml")
 
         # SoftAP 5GHz patch

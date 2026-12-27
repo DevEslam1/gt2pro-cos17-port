@@ -50,15 +50,11 @@ OS_OVERLAY_PATTERNS: list[str] = [
     # system_ext
     "system_ext/apex/com.android.vndk.v32.apex",
     "system_ext/priv-app/DolbyServiceBridge",
-    "system_ext/priv-app/ChargeLimit",
     "system_ext/priv-app/ColorLab",
     "system_ext/app/OplusOtaStub",
     "system_ext/bin/gt2pro_*.sh",
     "system_ext/etc/init/gt2pro_*.rc",
     "system_ext/etc/sysconfig/dolby_service_bridge.xml",
-    "system_ext/etc/sysconfig/charge_limit.xml",
-    "system_ext/etc/default-permissions/gt2pro_charge_limit.xml",
-    "system_ext/etc/permissions/privapp-permissions-com.gt2pro.chargelimit.xml",
     # product
     "product/overlay",
     "product/bin/init.oplus.nandswap.sh",
