@@ -132,3 +132,30 @@ CAM_VER=$(dumpsys package com.oplus.camera 2>/dev/null | sed -n 's/.*versionName
 if [ -n "$CAM_VER" ] && [ "$(cat "$CAM_STAMP" 2>/dev/null)" != "$CAM_VER" ]; then
     (cmd package compile -m speed com.oplus.camera >/dev/null 2>&1 && printf '%s\n' "$CAM_VER" > "$CAM_STAMP") &
 fi
+
+# Pin kswapd threads off Prime core (CPU 7 -> CPUs 0-6) so ZRAM/hybridswap reclaim does not stall UI/games
+for c in /proc/[0-9]*/comm; do
+    read -r n < "$c" 2>/dev/null || continue
+    case "$n" in
+        kswapd*)
+            p=${c#/proc/}; p=${p%/comm}
+            taskset -p 7f "$p" >/dev/null 2>&1 || true
+            ;;
+    esac
+done
+
+# One-time per ROM build: disable Privacy Sandbox adservices & AOT-compile core UI packages
+# Run synchronously inside the oneshot service so init does not kill background children on exit
+PIPA_STAMP="$STATE_DIR/pipa_adoptions_ver"
+ROM_BUILD_ID="$(getprop ro.build.display.ota)"
+[ -z "$ROM_BUILD_ID" ] && ROM_BUILD_ID="$(getprop ro.build.display.id)"
+[ -z "$ROM_BUILD_ID" ] && ROM_BUILD_ID="unknown"
+if [ "$(cat "$PIPA_STAMP" 2>/dev/null)" != "$ROM_BUILD_ID" ]; then
+    pm disable-user --user 0 com.android.adservices.api >/dev/null 2>&1 || true
+    for pkg in com.android.systemui com.android.launcher com.android.settings; do
+        if pm path "$pkg" >/dev/null 2>&1; then
+            cmd package compile -m speed -f "$pkg" >/dev/null 2>&1 || true
+        fi
+    done
+    printf '%s\n' "$ROM_BUILD_ID" > "$PIPA_STAMP"
+fi

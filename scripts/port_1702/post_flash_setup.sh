@@ -25,20 +25,26 @@ fi
     echo "=== GT2Pro Post-Flash Setup ($(date)) ==="
     echo "Build: $BUILD_ID"
 
-    # 1. Pre-compile ColorOS 17.0.2 Camera with speed profile for instant launch & lens switch
-    if pm path com.oplus.camera >/dev/null 2>&1; then
-        echo "[1/2] Compiling com.oplus.camera (speed)..."
-        cmd package compile -m speed -f com.oplus.camera 2>&1
-    fi
+    # 1. Pre-compile ColorOS 17.0.2 Camera & core UI packages with speed profile
+    for pkg in com.oplus.camera com.android.systemui com.android.launcher com.android.settings; do
+        if pm path "$pkg" >/dev/null 2>&1; then
+            echo "[1/4] Compiling $pkg (speed)..."
+            cmd package compile -m speed -f "$pkg" 2>&1
+        fi
+    done
 
-    # 2. Apply Egypt Wi-Fi regulatory code & dual-SIM 5G NR mode (33)
+    # 2. Disable Privacy Sandbox adservices once per build (reversible via: pm enable com.android.adservices.api)
+    echo "[2/4] Disabling com.android.adservices.api (Privacy Sandbox ads)..."
+    pm disable-user --user 0 com.android.adservices.api 2>/dev/null || true
+
+    # 3. Apply Egypt Wi-Fi regulatory code & dual-SIM 5G NR mode (33)
     settings put global wifi_country_code EG 2>/dev/null || true
     settings put global preferred_network_mode1 33 2>/dev/null || true
     settings put global preferred_network_mode2 33 2>/dev/null || true
 
-    # 3. Log SystemUI SELinux domain sanity check (should be u:r:platform_app)
+    # 4. Log SystemUI SELinux domain sanity check (should be u:r:platform_app)
     SUI_LINE="$(ps -AZ | grep 'com.android.systemui$' | head -n 1)"
-    echo "[3/3] SystemUI: ${SUI_LINE:-not running}"
+    echo "[4/4] SystemUI: ${SUI_LINE:-not running}"
 
     echo "$BUILD_ID" > "$MARKER"
     echo "=== Done ==="

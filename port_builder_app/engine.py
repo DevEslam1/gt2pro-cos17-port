@@ -39,6 +39,11 @@ CPU_THREADS = max(1, os.cpu_count() or 8)
 ROM_ROOT = Path("/run/media/eslam/linux/rom")
 TOOLS_BIN = ROM_ROOT / "tools/bin"
 APKSIGNER = ROM_ROOT / "tools/android-build/build-tools/35.0.1/android-15/apksigner"
+JDK17_JAVAC = ROM_ROOT / "tools/android-build/jdk17/bin/javac"
+D8_BIN = ROM_ROOT / "tools/android-build/build-tools/35.0.1/android-15/d8"
+ZIPALIGN_BIN = ROM_ROOT / "tools/android-build/build-tools/35.0.1/android-15/zipalign"
+ANDROID_JAR_35 = ROM_ROOT / "tools/android-build/platforms/android-35/android-35/android.jar"
+APKTOOL_JAR = TOOLS_BIN / "apktool_3.0.3.jar"
 CAM155_DIR = ROM_ROOT / "archive/legacy/camera_155_7.006.123"
 INSTALLER_DIR = ROM_ROOT / "work/out"
 
@@ -52,21 +57,8 @@ DEFAULT_DONOR_PATH = (
 )
 DEFAULT_BASE_PORT_PATH = "/run/media/eslam/linux/rom/v2"
 DEFAULT_KERNEL_PATH = "/run/media/eslam/linux/rom/kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img"
-def _newest_in_dir(directory: Path, exts: tuple[str, ...], fallback: str) -> str:
-    if directory.is_dir():
-        cands = [p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in exts]
-        if cands:
-            cands.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-            return str(cands[0])
-    return fallback
-
-
-DEFAULT_RECOVERY_PATH = _newest_in_dir(
-    ROM_ROOT / "inputs/recovery",
-    (".img", ".zip"),
-    "/run/media/eslam/linux/rom/v2/40_out/images/recovery.img",
-)
-DEFAULT_COLORLAB_PATH = "/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.2.apk"
+DEFAULT_RECOVERY_PATH = "/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.0_261227_A17-ColorOS-AOSP-Unofficial-ferrarri.img"
+DEFAULT_COLORLAB_PATH = "/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.3.apk"
 DEFAULT_PUI_INSTALLER_PATH = "/run/media/eslam/linux/rom/inputs/addons/PUIInstaller-3.8.90-magisk.zip"
 DEFAULT_CAMERA_LIBS_ZIP = "/run/media/eslam/linux/rom/inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip"
 DEFAULT_CAMERA_APK_PATH = "/run/media/eslam/linux/rom/inputs/addons/OplusCamera_17.0.2.apk"
@@ -117,12 +109,58 @@ DEFAULT_OPTIONS: dict[str, bool] = {
     "egypt_carriers": True,
     "include_colorlab": True,
     "include_pui_installer": True,
+    "sf_no_unsignaled_latch": True,
+    "disable_unsupported_idle_maint": True,
+    "bt_audio_sharing": True,
+    "enable_dual_wifi": True,
+    "enable_never_screen_timeout": True,
+    "runtime_kswapd_ui_aot_privacy": True,
+    "enable_gallery_ai_full": True,
+    "enable_app_market_sau_updates": True,
+    "patch_contacts_boot_crash": False,
+    "patch_oshare_and_wallpapers": True,
+    "patch_cts_600ms_and_launcher": True,
+    "enable_themestore_region_fix": False,
+    "enable_per_app_identity_spoof": True,
     "auto_fetch_github": False,
     "vbmeta_disable_verity": False,
     "reuse_extracted_donor": True,
     "cleanup_work_after_build": False,
     "skip_zip": False,
 }
+
+GALLERY_AI_BASELINE_FEATURES: dict[str, str] = {
+    "os.graphic.gallery.photoeditor.ailighting": "boolean:true",
+    "os.graphic.gallery.photoeditor.eliminate_pen": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_retoucher": "boolean:true",
+    "os.graphic.gallery.photoeditor.auto_correction": "boolean:true",
+}
+
+GALLERY_AI_EXTRA_FEATURES: dict[str, str] = {
+    "os.graphic.gallery.photoeditor.aibesttake": "int:1",
+    "os.graphic.gallery.photoeditor.ai_deblur": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_dereflection": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_composition": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_hd": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_eliminate": "boolean:true",
+    "os.graphic.gallery.photoeditor.local_hdr": "boolean:true",
+    "os.graphic.gallery.photoeditor.olive.slow_motion": "boolean:true",
+    "com.oplus.gallery3d.rm_ai_deblur_support": "boolean:true",
+    "com.oplus.gallery3d.aihd_support": "boolean:true",
+    "com.oplus.gallery3d.ai_eliminate_rm_support": "boolean:true",
+    "os.graphic.gallery.search.andes_search": "boolean:true",
+    "os.graphic.gallery.supertextv2": "boolean:true",
+    "os.graphic.gallery.supertextv1.ocr": "boolean:true",
+}
+
+GALLERY_AI_FULL_FEATURES: dict[str, str] = {
+    **GALLERY_AI_BASELINE_FEATURES,
+    **GALLERY_AI_EXTRA_FEATURES,
+}
+
+GALLERY_AI_EXTRA_KEYS: tuple[str, ...] = tuple(
+    k for k in GALLERY_AI_EXTRA_FEATURES if k != "os.graphic.gallery.photoeditor.aibesttake"
+)
 
 DEFAULT_BASE_PACK_PATH = Path("/run/media/eslam/Data/gt2pro_base_pack.tar.zst")
 
@@ -379,17 +417,164 @@ def cleanup_work_dir(work_dir: str | Path, keep_donor_images: bool = False) -> d
     }
 
 
-def get_defaults() -> dict[str, Any]:
+def _version_sort_key(path: Path) -> tuple[tuple[int, ...], float, str]:
+    """Natural numeric version key extracted from filename, with mtime tiebreaker."""
+    nums = tuple(int(m.group(0)) for m in re.finditer(r"\d+", path.stem))
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    return (nums, mtime, path.name.lower())
+
+
+def _find_latest_asset(
+    search_dirs: tuple[Path, ...],
+    include_re: str,
+    exclude_re: str | None = None,
+    validator: Callable[[Path], bool] | None = None,
+) -> str:
+    """Find the highest-versioned valid file matching include_re without falling back to wrong apps."""
+    inc_pat = re.compile(include_re, re.IGNORECASE)
+    exc_pat = re.compile(exclude_re, re.IGNORECASE) if exclude_re else None
+    ignore_suffixes = (".idsig", ".sha256", ".md5", ".tmp", ".bak", ".orig", ".old")
+    candidates: list[Path] = []
+    seen_real: set[Path] = set()
+    for d in search_dirs:
+        if not d.is_dir():
+            continue
+        try:
+            entries = list(d.iterdir())
+        except OSError:
+            continue
+        for p in entries:
+            if not p.is_file():
+                continue
+            nl = p.name.lower()
+            if nl.endswith(ignore_suffixes):
+                continue
+            if not inc_pat.search(p.name):
+                continue
+            if exc_pat and exc_pat.search(p.name):
+                continue
+            rp = p.resolve()
+            if rp in seen_real:
+                continue
+            seen_real.add(rp)
+            candidates.append(p)
+    candidates.sort(key=_version_sort_key, reverse=True)
+    for cand in candidates:
+        try:
+            if validator is None or validator(cand):
+                return str(cand)
+        except Exception:
+            continue
+    return ""
+
+
+def _manifest_has_any(zf: zipfile.ZipFile, needles: tuple[str, ...]) -> bool:
+    """Check binary AndroidManifest.xml for UTF-8 or UTF-16LE package/identity markers."""
+    try:
+        man = zf.read("AndroidManifest.xml")
+    except (KeyError, zipfile.BadZipFile, OSError):
+        return False
+    for needle in needles:
+        if needle.encode("utf-8") in man or needle.encode("utf-16-le") in man:
+            return True
+    return False
+
+
+def resolve_latest_defaults() -> dict[str, str]:
+    """Dynamically pick the latest valid version of every required input asset on disk."""
+    dl_dir = Path(DEFAULT_DOWNLOADS_DIR)
+    addons_dir = ROM_ROOT / "inputs/addons"
+
+    donor = _find_latest_asset(
+        (ROM_ROOT / "inputs/donor",),
+        r"\.zip$",
+        exclude_re=r"(stock|realme|gt2|rmx3301)",
+        validator=lambda p: _inspect_donor(str(p)).get("has_payload", False),
+    )
+    if not donor and Path("/run/media/eslam/Data/op16_1702_images").is_dir():
+        donor = "/run/media/eslam/Data/op16_1702_images"
+
+    kernel = _find_latest_asset(
+        (ROM_ROOT / "inputs/kernel", ROM_ROOT / "kernels/wild-510/out"),
+        r"^boot.*\.img$",
+        exclude_re=r"(vendor_boot|recovery|dtbo|ak3)",
+        validator=lambda p: _validate_img_header("boot", p)[0],
+    )
+    if not kernel:
+        kernel = _find_latest_asset(
+            (ROM_ROOT / "kernels/stock-510",),
+            r"^boot.*\.img$",
+            exclude_re=r"(vendor_boot|recovery|dtbo|ak3)",
+            validator=lambda p: _validate_img_header("boot", p)[0],
+        )
+
+    recovery = _find_latest_asset(
+        (ROM_ROOT / "inputs/recovery",),
+        r"(orangefox|ofox|twrp|pbrp|recovery).*\.(img|zip)$",
+        exclude_re=r"(vendor_boot|boot_wild)",
+        validator=lambda p: inspect_recovery(str(p))["ok"],
+    )
+
+    colorlab = _find_latest_asset(
+        (addons_dir, dl_dir, ROM_ROOT),
+        r"^colorlab.*\.apk$",
+        validator=lambda p: inspect_colorlab(str(p))["ok"],
+    )
+
+    pui_installer = _find_latest_asset(
+        (addons_dir, dl_dir),
+        r"pui.*installer.*\.(zip|apk)$",
+        validator=lambda p: inspect_pui_installer(str(p))["ok"],
+    )
+
+    camera_libs = _find_latest_asset(
+        (addons_dir,),
+        r"(cam.*lib|camera.*lib).*\.zip$",
+        validator=lambda p: inspect_camera_libs(str(p))["ok"],
+    )
+
+    camera_apk = _find_latest_asset(
+        (addons_dir,),
+        r"^opluscamera.*\.apk$",
+        validator=lambda p: inspect_camera_apk(str(p))["ok"],
+    )
+
+    stock = DEFAULT_STOCK_PATH
+    if not Path(stock).is_dir():
+        stock_zip = _find_latest_asset(
+            (ROM_ROOT / "inputs/stock",),
+            r"(stock|realme|gt2|rmx3301).*\.zip$",
+        )
+        stock = stock_zip or DEFAULT_STOCK_PATH
+
     return {
-        "stock_path": DEFAULT_STOCK_PATH,
-        "donor_path": DEFAULT_DONOR_PATH,
+        "stock_path": stock,
+        "donor_path": donor,
         "base_port_path": DEFAULT_BASE_PORT_PATH,
-        "kernel_path": DEFAULT_KERNEL_PATH,
-        "recovery_path": DEFAULT_RECOVERY_PATH,
-        "colorlab_path": DEFAULT_COLORLAB_PATH,
-        "pui_installer_path": DEFAULT_PUI_INSTALLER_PATH,
-        "camera_libs_zip": DEFAULT_CAMERA_LIBS_ZIP,
-        "camera_apk_path": DEFAULT_CAMERA_APK_PATH,
+        "kernel_path": kernel,
+        "recovery_path": recovery,
+        "colorlab_path": colorlab,
+        "pui_installer_path": pui_installer,
+        "camera_libs_zip": camera_libs,
+        "camera_apk_path": camera_apk,
+    }
+
+
+def get_defaults() -> dict[str, Any]:
+    latest = resolve_latest_defaults()
+    return {
+        "stock_path": latest["stock_path"],
+        "donor_path": latest["donor_path"],
+        "base_port_path": latest["base_port_path"],
+        "kernel_path": latest["kernel_path"],
+        "recovery_path": latest["recovery_path"],
+        "colorlab_path": latest["colorlab_path"],
+        "pui_installer_path": latest["pui_installer_path"],
+        "camera_libs_zip": latest["camera_libs_zip"],
+        "camera_apk_path": latest["camera_apk_path"],
         "github_repos": dict(DEFAULT_GITHUB_REPOS),
         "work_dir": DEFAULT_WORK_DIR,
         "output_zip": DEFAULT_OUTPUT_ZIP,
@@ -418,12 +603,18 @@ def check_tools() -> list[dict[str, Any]]:
         ("dump.erofs", TOOLS_BIN / "dump.erofs"),
         ("zstd", Path(shutil.which("zstd") or "/usr/bin/zstd")),
         ("apksigner", APKSIGNER),
-        ("java", Path(shutil.which("java") or "/usr/bin/java")),
+        ("apktool_3.0.3.jar", APKTOOL_JAR),
+        ("javac", JDK17_JAVAC),
+        ("d8", D8_BIN),
+        ("zipalign", ZIPALIGN_BIN),
+        ("android.jar", ANDROID_JAR_35),
+        ("java", Path(shutil.which("java") or str(ROM_ROOT / "tools/android-build/jdk17/bin/java"))),
         ("python3", Path(shutil.which("python3") or sys.executable)),
     ]
     results: list[dict[str, Any]] = []
     for name, path in tool_specs:
-        ok = path.is_file() and os.access(path, os.X_OK)
+        is_jar = path.suffix.lower() == ".jar"
+        ok = path.is_file() if is_jar else (path.is_file() and os.access(path, os.X_OK))
         detail = str(path) if ok else f"Missing or not executable: {path}"
         results.append({"name": name, "ok": ok, "path": str(path), "detail": detail})
     return results
@@ -442,6 +633,12 @@ def check_patches(
         ("stage128_ai_unirender_fixes.py", scripts_dir / "stage128_ai_unirender_fixes.py", False),
         ("stage129_camera_1702.py", scripts_dir / "stage129_camera_1702.py", False),
         ("erofs_util.py", scripts_dir / "erofs_util.py", False),
+        ("tools/repack_keep_sigblock.py", scripts_dir / "tools/repack_keep_sigblock.py", False),
+        ("tools/patch_sau.py", scripts_dir / "tools/patch_sau.py", False),
+        ("tools/patch_system_apps.py", scripts_dir / "tools/patch_system_apps.py", False),
+        ("tools/patch_battery_hal_loop.py", scripts_dir / "tools/patch_battery_hal_loop.py", False),
+        ("tools/propspoof/patch_framework_propspoof.py", scripts_dir / "tools/propspoof/patch_framework_propspoof.py", False),
+        ("tools/propspoof/Gt2AppIdentity.java", scripts_dir / "tools/propspoof/src/com/android/internal/util/gt2pro/Gt2AppIdentity.java", False),
     ]
     results: list[dict[str, Any]] = []
     for name, path, is_dir in specs:
@@ -510,11 +707,22 @@ def inspect_camera_apk(camera_apk_path: str) -> dict[str, Any]:
     try:
         with zipfile.ZipFile(p, "r") as zf:
             has_manifest = "AndroidManifest.xml" in zf.namelist()
+            if not has_manifest:
+                return {"ok": False, "kind": "apk", "size_mb": size_mb, "detail": "Invalid APK (missing AndroidManifest.xml)", "path": str(p)}
+            is_cam = "camera" in p.name.lower() or _manifest_has_any(zf, ("com.oplus.camera",))
+            if not is_cam:
+                return {
+                    "ok": False,
+                    "kind": "apk",
+                    "size_mb": size_mb,
+                    "detail": f"Wrong APK selected for Camera (expected com.oplus.camera, got {p.name})",
+                    "path": str(p),
+                }
         return {
-            "ok": has_manifest,
+            "ok": True,
             "kind": "apk",
             "size_mb": size_mb,
-            "detail": f"Override APK ready ({p.name}, {size_mb} MiB)" if has_manifest else "Invalid APK",
+            "detail": f"Override APK ready ({p.name}, {size_mb} MiB)",
             "path": str(p),
         }
     except (zipfile.BadZipFile, OSError) as exc:
@@ -651,6 +859,9 @@ def inspect_kernel(kernel_path: str) -> dict[str, Any]:
         except (zipfile.BadZipFile, OSError) as exc:
             info["detail"] = f"Invalid ZIP: {exc}"
     else:
+        if re.search(r"(orangefox|ofox|twrp|pbrp|recovery)", p.name, re.I) and "boot" not in p.name.lower():
+            info["detail"] = f"Wrong image for Kernel (looks like Recovery, got {p.name})"
+            return info
         info["kind"] = "img"
         ok, detail, _ = _validate_img_header("boot", p)
         info["ok"] = ok
@@ -703,6 +914,9 @@ def inspect_recovery(recovery_path: str) -> dict[str, Any]:
         except (zipfile.BadZipFile, OSError) as exc:
             info["detail"] = f"Invalid ZIP: {exc}"
     else:
+        if p.name.lower().startswith("boot") and not re.search(r"(recovery|orangefox|ofox|twrp|pbrp)", p.name, re.I):
+            info["detail"] = f"Wrong image for Recovery (looks like Boot/Kernel, got {p.name})"
+            return info
         info["kind"] = "img"
         ok, detail, _ = _validate_img_header("recovery", p)
         info["ok"] = ok
@@ -731,9 +945,18 @@ def inspect_colorlab(colorlab_path: str) -> dict[str, Any]:
     try:
         with zipfile.ZipFile(p, "r") as zf:
             has_manifest = "AndroidManifest.xml" in zf.namelist()
+            if not has_manifest:
+                info["kind"] = "apk"
+                info["detail"] = "Invalid APK (missing AndroidManifest.xml)"
+                return info
+            is_colorlab = _manifest_has_any(zf, ("com.gt2pro.colorlab",))
         info["kind"] = "apk"
-        info["ok"] = has_manifest
-        info["detail"] = f"Valid APK ({p.name}, {p.stat().st_size:,} B)" if has_manifest else "Invalid APK (missing AndroidManifest.xml)"
+        if not is_colorlab:
+            info["ok"] = False
+            info["detail"] = f"Wrong APK selected for ColorLab (expected com.gt2pro.colorlab / ColorLab*.apk, got {p.name})"
+            return info
+        info["ok"] = True
+        info["detail"] = f"Valid ColorLab APK ({p.name}, {p.stat().st_size:,} B)"
     except (zipfile.BadZipFile, OSError) as exc:
         info["detail"] = f"Invalid APK: {exc}"
     return info
@@ -759,20 +982,27 @@ def inspect_pui_installer(pui_path: str) -> dict[str, Any]:
             names = set(zf.namelist())
             if p.suffix.lower() == ".apk":
                 info["kind"] = "apk"
-                info["ok"] = "AndroidManifest.xml" in names
-                info["detail"] = f"Valid standalone APK ({p.name})" if info["ok"] else "Invalid APK"
+                if "AndroidManifest.xml" not in names:
+                    info["detail"] = "Invalid APK (missing AndroidManifest.xml)"
+                    return info
+                is_pui = ("pui" in p.name.lower() or "packageinstaller" in p.name.lower()) and _manifest_has_any(zf, ("packageinstaller",))
+                if not is_pui and not _manifest_has_any(zf, ("packageinstaller",)):
+                    info["detail"] = f"Wrong APK selected for PUI Installer (expected PackageInstaller, got {p.name})"
+                    return info
+                info["ok"] = True
+                info["detail"] = f"Valid standalone PUI APK ({p.name})"
             else:
                 info["kind"] = "zip"
-                has_apk = "files/PackageInstaller.apk" in names
+                has_apk = ("files/PackageInstaller.apk" in names or "files/GooglePackageInstaller.apk" in names)
                 has_perm = "privapp-permissions-pui.xml" in names
                 info["has_perm_xml"] = has_perm
                 info["ok"] = has_apk
                 if has_apk and has_perm:
-                    info["detail"] = f"Magisk ZIP OK (files/PackageInstaller.apk + privapp-permissions-pui.xml)"
+                    info["detail"] = f"Magisk ZIP OK ({p.name}: PackageInstaller + privapp-permissions-pui.xml)"
                 elif has_apk:
-                    info["detail"] = "ZIP contains files/PackageInstaller.apk (no privapp-permissions-pui.xml)"
+                    info["detail"] = f"ZIP contains PackageInstaller APK ({p.name}, no privapp-permissions-pui.xml)"
                 else:
-                    info["detail"] = "ZIP missing files/PackageInstaller.apk"
+                    info["detail"] = f"Wrong ZIP or missing files/PackageInstaller.apk ({p.name})"
     except (zipfile.BadZipFile, OSError) as exc:
         info["detail"] = f"Invalid archive: {exc}"
     return info
@@ -886,17 +1116,31 @@ def _inspect_stock(stock_path: str) -> dict[str, Any]:
 
 
 def inspect_inputs(
-    stock_path: str,
-    donor_path: str,
-    work_dir: str,
+    stock_path: str | None = None,
+    donor_path: str | None = None,
+    work_dir: str = DEFAULT_WORK_DIR,
     base_port_path: str = DEFAULT_BASE_PORT_PATH,
-    kernel_path: str = DEFAULT_KERNEL_PATH,
-    recovery_path: str = DEFAULT_RECOVERY_PATH,
-    colorlab_path: str = DEFAULT_COLORLAB_PATH,
-    pui_installer_path: str = DEFAULT_PUI_INSTALLER_PATH,
-    camera_libs_zip: str = DEFAULT_CAMERA_LIBS_ZIP,
-    camera_apk_path: str = DEFAULT_CAMERA_APK_PATH,
+    kernel_path: str | None = None,
+    recovery_path: str | None = None,
+    colorlab_path: str | None = None,
+    pui_installer_path: str | None = None,
+    camera_libs_zip: str | None = None,
+    camera_apk_path: str | None = None,
+    options: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
+    latest: dict[str, str] | None = None
+    if any(v is None for v in (stock_path, donor_path, kernel_path, recovery_path, colorlab_path, pui_installer_path, camera_libs_zip, camera_apk_path)):
+        latest = resolve_latest_defaults()
+    stock_path = latest["stock_path"] if stock_path is None else stock_path
+    donor_path = latest["donor_path"] if donor_path is None else donor_path
+    kernel_path = latest["kernel_path"] if kernel_path is None else kernel_path
+    recovery_path = latest["recovery_path"] if recovery_path is None else recovery_path
+    colorlab_path = latest["colorlab_path"] if colorlab_path is None else colorlab_path
+    pui_installer_path = latest["pui_installer_path"] if pui_installer_path is None else pui_installer_path
+    camera_libs_zip = latest["camera_libs_zip"] if camera_libs_zip is None else camera_libs_zip
+    camera_apk_path = latest["camera_apk_path"] if camera_apk_path is None else camera_apk_path
+    opts = {**DEFAULT_OPTIONS, **(options or {})}
+
     tools = check_tools()
     patches = check_patches(base_port_path, camera_libs_zip)
     ready_partitions, stock_required, vbmeta_zero = check_ready_partitions(base_port_path)
@@ -946,6 +1190,19 @@ def inspect_inputs(
     if not recovery_info["ok"]:
         warnings.append(f"Recovery issue: {recovery_info['detail']}")
 
+    if (opts.get("include_colorlab", True) or (colorlab_path or "").strip()) and not colorlab_info["ok"]:
+        warnings.append(f"ColorLab APK missing or invalid: {colorlab_info['detail']}")
+
+    if (opts.get("include_pui_installer", True) or (pui_installer_path or "").strip()) and not pui_installer_info["ok"]:
+        warnings.append(f"PUI Installer missing or invalid: {pui_installer_info['detail']}")
+
+    need_cam_libs = opts.get("use_donor_camera_latest", True) or opts.get("use_camera_155", False)
+    if (need_cam_libs or (camera_libs_zip or "").strip()) and not camera_libs_info["ok"]:
+        warnings.append(f"Camera Libs ZIP missing or invalid: {camera_libs_info['detail']}")
+
+    if (camera_apk_path or "").strip() and not camera_apk_info["ok"]:
+        warnings.append(f"Camera APK override invalid: {camera_apk_info['detail']}")
+
     if vbmeta_zero:
         warnings.append(
             f"AVB notice: {', '.join(vbmeta_zero)} has flags=0x0 (stock dm-verity enabled; ensure bootloader/recovery handles AVB)"
@@ -965,8 +1222,18 @@ def inspect_inputs(
             f"(recommend >= 25 GiB for full build; dry-run works with less)"
         )
 
-    core_tools_ok = all(t["ok"] for t in tools if t["name"] not in ("apksigner", "java"))
+    optional_tools = {"apksigner", "java", "apktool_3.0.3.jar", "javac", "d8", "zipalign", "android.jar"}
+    core_tools_ok = all(t["ok"] for t in tools if t["name"] not in optional_tools)
+    propspoof_tools_ok = True
+    if opts.get("enable_per_app_identity_spoof", True):
+        propspoof_tools_ok = all(
+            t["ok"] for t in tools if t["name"] in ("apktool_3.0.3.jar", "javac", "d8", "zipalign", "android.jar")
+        )
     stock_ok = (not stock_required) or stock_info["exists"]
+    colorlab_ok = (not opts.get("include_colorlab", True)) or colorlab_info["ok"]
+    pui_ok = (not opts.get("include_pui_installer", True)) or pui_installer_info["ok"]
+    cam_libs_ok = (not need_cam_libs) or camera_libs_info["ok"]
+    cam_apk_ok = (not (camera_apk_path or "").strip()) or camera_apk_info["ok"]
     ok = (
         donor_info["exists"]
         and stock_ok
@@ -974,7 +1241,13 @@ def inspect_inputs(
         and base_port_info["has_tree"]
         and kernel_info["ok"]
         and recovery_info["ok"]
+        and colorlab_ok
+        and pui_ok
+        and cam_libs_ok
+        and cam_apk_ok
+        and not missing_patches
         and core_tools_ok
+        and propspoof_tools_ok
     )
 
     return {
@@ -1137,6 +1410,16 @@ def run_preflight_checks(
         else "Missing product/overlay/Gt2FpFrameworkOverlay/Gt2FpFrameworkOverlay.apk",
     )
 
+    # 9b. No stale 17.0.1 Gt2ExtraSmallDisplayOverlay in product/overlay/
+    stale_disp_ovl = tree_dir / "product/overlay/Gt2ExtraSmallDisplayOverlay"
+    add(
+        "No Stale 17.0.1 Display Overlay",
+        not stale_disp_ovl.exists(),
+        "Clean (Gt2ExtraSmallDisplayOverlay absent)"
+        if not stale_disp_ovl.exists()
+        else "Stale 17.0.1 Gt2ExtraSmallDisplayOverlay present (scrambles Display & Brightness on 17.0.2+)",
+    )
+
     # 10. No OP16 power_profile.xml (9000 mAh / 3-3-2 clusters)
     pp_xml = tree_dir / "my_product/etc/power_profile/power_profile.xml"
     if pp_xml.is_file():
@@ -1283,6 +1566,115 @@ def _upsert_app_features(xml_path: Path, features: dict[str, str]) -> None:
     xml_path.write_text(text, encoding="utf-8")
 
 
+def _remove_app_features(xml_path: Path, names: tuple[str, ...]) -> None:
+    """Remove matching <app_feature name="..." .../> lines from an XML file."""
+    if not xml_path.is_file():
+        return
+    text = xml_path.read_text(encoding="utf-8", errors="replace")
+    orig = text
+    for name in names:
+        text = re.sub(rf'^[ \t]*<app_feature\s+name="{re.escape(name)}"[^/]*/>\r?\n?', "", text, flags=re.MULTILINE)
+    if text != orig:
+        xml_path.write_text(text, encoding="utf-8")
+
+
+def _ensure_oplus_features(xml_path: Path, features: tuple[str, ...]) -> None:
+    """Append missing <oplus-feature name="..."/> entries before </oplus-config>."""
+    if not xml_path.is_file():
+        return
+    text = xml_path.read_text(encoding="utf-8", errors="replace")
+    to_add = [f'    <oplus-feature name="{feat}"/>' for feat in features if f'"{feat}"' not in text]
+    if to_add and "</oplus-config>" in text:
+        text = text.replace("</oplus-config>", "\n".join(to_add) + "\n</oplus-config>", 1)
+        xml_path.write_text(text, encoding="utf-8")
+
+
+def _remove_oplus_features(xml_path: Path, features: tuple[str, ...]) -> None:
+    """Remove matching <oplus-feature name="..."/> lines from an XML file."""
+    if not xml_path.is_file():
+        return
+    text = xml_path.read_text(encoding="utf-8", errors="replace")
+    orig = text
+    for feat in features:
+        text = re.sub(rf'^[ \t]*<oplus-feature\s+name="{re.escape(feat)}"[^/]*/>\r?\n?', "", text, flags=re.MULTILINE)
+    if text != orig:
+        xml_path.write_text(text, encoding="utf-8")
+
+
+def _patch_dual_sta_wifi_list(xml_path: Path) -> None:
+    """Add Chrome and Play Store to Dual Wi-Fi acceleration lists in sys_wifi_par_config_list.xml."""
+    if not xml_path.is_file():
+        return
+    text = xml_path.read_text(encoding="utf-8", errors="replace")
+    changed = False
+    if ",com.android.chrome</NETWORK_DUAL_STA_APPS_EXP>" not in text and "</NETWORK_DUAL_STA_APPS_EXP>" in text:
+        text = text.replace("</NETWORK_DUAL_STA_APPS_EXP>", ",com.android.chrome</NETWORK_DUAL_STA_APPS_EXP>", 1)
+        changed = True
+    if ",com.android.vending</NETWORK_DUAL_STA_DOWNLOAD_APPS>" not in text and "</NETWORK_DUAL_STA_DOWNLOAD_APPS>" in text:
+        text = text.replace("</NETWORK_DUAL_STA_DOWNLOAD_APPS>", ",com.android.vending</NETWORK_DUAL_STA_DOWNLOAD_APPS>", 1)
+        changed = True
+    if changed:
+        xml_path.write_text(text, encoding="utf-8")
+
+
+RUNTIME_PIPA_KSWAPD_MARKER = "# Pin kswapd threads off Prime core"
+RUNTIME_PIPA_ADOPTIONS_MARKER = "# One-time per ROM build: disable Privacy Sandbox adservices"
+RUNTIME_PIPA_BLOCK = (
+    "\n# Pin kswapd threads off Prime core (CPU 7 -> CPUs 0-6) so ZRAM/hybridswap reclaim does not stall UI/games\n"
+    "for c in /proc/[0-9]*/comm; do\n"
+    "    read -r n < \"$c\" 2>/dev/null || continue\n"
+    "    case \"$n\" in\n"
+    "        kswapd*)\n"
+    "            p=${c#/proc/}; p=${p%/comm}\n"
+    "            taskset -p 7f \"$p\" >/dev/null 2>&1 || true\n"
+    "            ;;\n"
+    "    esac\n"
+    "done\n"
+    "\n# One-time per ROM build: disable Privacy Sandbox adservices & AOT-compile core UI packages\n"
+    "PIPA_STAMP=\"$STATE_DIR/pipa_adoptions_ver\"\n"
+    "ROM_BUILD_ID=\"$(getprop ro.build.display.ota)\"\n"
+    "[ -z \"$ROM_BUILD_ID\" ] && ROM_BUILD_ID=\"$(getprop ro.build.display.id)\"\n"
+    "[ -z \"$ROM_BUILD_ID\" ] && ROM_BUILD_ID=\"unknown\"\n"
+    "if [ \"$(cat \"$PIPA_STAMP\" 2>/dev/null)\" != \"$ROM_BUILD_ID\" ]; then\n"
+    "    (\n"
+    "        pm disable-user --user 0 com.android.adservices.api >/dev/null 2>&1 || true\n"
+    "        for pkg in com.android.systemui com.android.launcher com.android.settings; do\n"
+    "            if pm path \"$pkg\" >/dev/null 2>&1; then\n"
+    "                cmd package compile -m speed -f \"$pkg\" >/dev/null 2>&1 || true\n"
+    "            fi\n"
+    "        done\n"
+    "        printf '%s\\n' \"$ROM_BUILD_ID\" > \"$PIPA_STAMP\"\n"
+    "    ) &\n"
+    "fi\n"
+)
+
+
+def _sync_runtime_pipa_block(rt_sh: Path, enabled: bool) -> None:
+    """Ensure or strip the pipa runtime block (kswapd pinning, UI speed compile, adservices disable)."""
+    if not rt_sh.is_file():
+        return
+    text = rt_sh.read_text(encoding="utf-8", errors="replace")
+    if enabled:
+        if RUNTIME_PIPA_KSWAPD_MARKER in text and "pipa_adoptions_ver" in text:
+            return
+    cleaned = re.sub(
+        r'\n?# Pin kswapd threads off Prime core[^\n]*\n.*?done\r?\n?',
+        "\n",
+        text,
+        flags=re.DOTALL,
+    )
+    cleaned = re.sub(
+        r'\n?# One-time per ROM build: disable Privacy Sandbox adservices[^\n]*\n.*?\nfi\r?\n?',
+        "\n",
+        cleaned,
+        flags=re.DOTALL,
+    )
+    if enabled:
+        rt_sh.write_text(cleaned.rstrip("\n") + "\n" + RUNTIME_PIPA_BLOCK, encoding="utf-8")
+    elif cleaned != text:
+        rt_sh.write_text(cleaned.rstrip("\n") + "\n", encoding="utf-8")
+
+
 def _sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -1407,31 +1799,51 @@ def _write_zip_with_replacements(src_jar: Path, dst_jar: Path, repl: dict[str, b
 class PortBuilderJob:
     def __init__(
         self,
-        stock_path: str,
-        donor_path: str,
-        base_port_path: str,
-        work_dir: str,
-        output_zip: str,
+        stock_path: str | None = None,
+        donor_path: str | None = None,
+        base_port_path: str = DEFAULT_BASE_PORT_PATH,
+        work_dir: str = DEFAULT_WORK_DIR,
+        output_zip: str = DEFAULT_OUTPUT_ZIP,
         options: dict[str, Any] | None = None,
         on_log: Callable[[str, str], None] | None = None,
         on_status: Callable[[dict[str, Any]], None] | None = None,
-        kernel_path: str = DEFAULT_KERNEL_PATH,
-        recovery_path: str = DEFAULT_RECOVERY_PATH,
-        colorlab_path: str = DEFAULT_COLORLAB_PATH,
-        pui_installer_path: str = DEFAULT_PUI_INSTALLER_PATH,
-        camera_libs_zip: str = DEFAULT_CAMERA_LIBS_ZIP,
-        camera_apk_path: str = DEFAULT_CAMERA_APK_PATH,
+        kernel_path: str | None = None,
+        recovery_path: str | None = None,
+        colorlab_path: str | None = None,
+        pui_installer_path: str | None = None,
+        camera_libs_zip: str | None = None,
+        camera_apk_path: str | None = None,
     ) -> None:
         self.job_id = uuid_mod.uuid4().hex[:10]
-        self.stock_path = Path(stock_path) if stock_path else Path(DEFAULT_STOCK_PATH)
-        self.donor_path = Path(donor_path or DEFAULT_DONOR_PATH)
+        latest = resolve_latest_defaults()
+        s_stock = latest["stock_path"] if stock_path is None else stock_path
+        s_donor = latest["donor_path"] if donor_path is None else donor_path
+        s_kernel = latest["kernel_path"] if kernel_path is None else kernel_path
+        s_rec = latest["recovery_path"] if recovery_path is None else recovery_path
+        s_cl = latest["colorlab_path"] if colorlab_path is None else colorlab_path
+        s_pui = latest["pui_installer_path"] if pui_installer_path is None else pui_installer_path
+        s_cam_libs = latest["camera_libs_zip"] if camera_libs_zip is None else camera_libs_zip
+        s_cam_apk = latest["camera_apk_path"] if camera_apk_path is None else camera_apk_path
+
+        self._raw_paths = {
+            "stock": s_stock,
+            "donor": s_donor,
+            "kernel": s_kernel,
+            "recovery": s_rec,
+            "colorlab": s_cl,
+            "pui": s_pui,
+            "cam_libs": s_cam_libs,
+            "cam_apk": s_cam_apk,
+        }
+        self.stock_path = Path(s_stock) if (s_stock or "").strip() else Path("/nonexistent_stock_unset")
+        self.donor_path = Path(s_donor) if (s_donor or "").strip() else Path("/nonexistent_donor_unset")
         self.base_port_path = Path(base_port_path or DEFAULT_BASE_PORT_PATH)
-        self.kernel_path = Path(kernel_path or DEFAULT_KERNEL_PATH)
-        self.recovery_path = Path(recovery_path or DEFAULT_RECOVERY_PATH)
-        self.colorlab_path = Path(colorlab_path or DEFAULT_COLORLAB_PATH)
-        self.pui_installer_path = Path(pui_installer_path or DEFAULT_PUI_INSTALLER_PATH)
-        self.camera_libs_zip = Path(camera_libs_zip or DEFAULT_CAMERA_LIBS_ZIP)
-        self.camera_apk_path = Path(camera_apk_path) if (camera_apk_path or "").strip() else None
+        self.kernel_path = Path(s_kernel) if (s_kernel or "").strip() else Path("/nonexistent_kernel_unset")
+        self.recovery_path = Path(s_rec) if (s_rec or "").strip() else Path("/nonexistent_recovery_unset")
+        self.colorlab_path = Path(s_cl) if (s_cl or "").strip() else Path("/nonexistent_colorlab_unset")
+        self.pui_installer_path = Path(s_pui) if (s_pui or "").strip() else Path("/nonexistent_pui_unset")
+        self.camera_libs_zip = Path(s_cam_libs) if (s_cam_libs or "").strip() else Path("/nonexistent_camlibs_unset")
+        self.camera_apk_path = Path(s_cam_apk) if (s_cam_apk or "").strip() else None
         self.work_dir = Path(work_dir or DEFAULT_WORK_DIR)
         self.output_zip = Path(output_zip or DEFAULT_OUTPUT_ZIP)
 
@@ -1556,20 +1968,22 @@ class PortBuilderJob:
             gh = fetch_github_release("pui_installer")
             if gh.get("ok") and gh.get("path"):
                 self.pui_installer_path = Path(gh["path"])
+                self._raw_paths["pui"] = str(gh["path"])
                 self.log("info", f"  [GITHUB] Updated PUI Installer -> {self.pui_installer_path.name} ({gh.get('tag', '')})")
             else:
                 self.log("warn", f"  [GITHUB] Offline/skip ({gh.get('error', 'n/a')}) — using local {self.pui_installer_path.name}")
         info = inspect_inputs(
-            str(self.stock_path),
-            str(self.donor_path),
+            self._raw_paths["stock"],
+            self._raw_paths["donor"],
             str(self.work_dir),
             str(self.base_port_path),
-            str(self.kernel_path),
-            str(self.recovery_path),
-            str(self.colorlab_path),
-            str(self.pui_installer_path),
-            str(self.camera_libs_zip),
-            str(self.camera_apk_path) if self.camera_apk_path else "",
+            self._raw_paths["kernel"],
+            self._raw_paths["recovery"],
+            self._raw_paths["colorlab"],
+            self._raw_paths["pui"],
+            self._raw_paths["cam_libs"],
+            self._raw_paths["cam_apk"],
+            options=self.options,
         )
         donor = info["donor_info"]
         stock = info["stock_info"]
@@ -1733,7 +2147,8 @@ class PortBuilderJob:
                 "info",
                 f"  [DRY-RUN] Planned patches: ContextualSearch, AutoBrightness, SignaturePerm, "
                 f"ScreenLayout, DPI480, ColorMode"
-                + (", FLAG_SECURE bypass" if self.options["unlock_flag_secure"] else ""),
+                + (", FLAG_SECURE bypass" if self.options["unlock_flag_secure"] else "")
+                + (", Per-App Identity Spoof (framework.jar)" if self.options.get("enable_per_app_identity_spoof", True) else ""),
             )
             self._set_step("patch_system", "done", 45)
             return self.work_dir / "patches/system.img"
@@ -1819,6 +2234,8 @@ class PortBuilderJob:
                 raise RuntimeError(f"oplus-services.jar not found under {fw}")
             with zipfile.ZipFile(o_jar, "r") as zf:
                 od1 = _patch_color_mode(zf.read("classes.dex"), log_fn=self.log)
+                bhl_mod = _load_v2_mod(scripts_dir / "tools", "patch_battery_hal_loop", "patch_battery_hal_loop.py")
+                od1 = bhl_mod.patch_battery_hal_dex(od1, log_fn=self.log)
                 od3 = zf.read("classes3.dex")
                 od3 = _patch_method_uoff(
                     s92.Dex, od3,
@@ -1852,11 +2269,19 @@ class PortBuilderJob:
             shutil.copyfile(patched_o, o_jar)
             (fw / "oplus-services.jar.fsv_meta").write_bytes(s31.build_meta(o_jar.read_bytes()))
 
-            oat_dir = fw / "oat/arm64"
-            if oat_dir.is_dir():
-                for pat in ("services.*", "oplus-services.*"):
-                    for f in list(oat_dir.glob(pat)):
-                        f.unlink()
+            # 3. framework.jar (Per-App Device Identity Spoofing)
+            if self.options.get("enable_per_app_identity_spoof", True):
+                fw_jar = fw / "framework.jar"
+                if fw_jar.is_file():
+                    ps_mod = _load_v2_mod(scripts_dir / "tools/propspoof", "patch_framework_propspoof", "patch_framework_propspoof.py")
+                    ps_mod.patch_framework_jar(fw_jar, log_fn=self.log)
+                    (fw / "framework.jar.fsv_meta").write_bytes(s31.build_meta(fw_jar.read_bytes()))
+
+            for arch_oat in (fw / "oat/arm64", fw / "oat/arm"):
+                if arch_oat.is_dir():
+                    for pat in ("services.*", "oplus-services.*", "framework.*"):
+                        for f in list(arch_oat.glob(pat)):
+                            f.unlink()
 
             tmp_img = td / "system_new.img"
             self._run_cmd([
@@ -1893,6 +2318,27 @@ class PortBuilderJob:
         s127 = _load_v2_mod(scripts_dir, "s127", "stage127_unlock_features.py")
         s128 = _load_v2_mod(scripts_dir, "s128", "stage128_ai_unirender_fixes.py")
         s91 = _load_v2_mod(scripts_dir, "s91", "stage91_softap_patch.py")
+
+        adoption_keys = (
+            "sf_no_unsignaled_latch",
+            "disable_unsupported_idle_maint",
+            "bt_audio_sharing",
+            "enable_dual_wifi",
+            "enable_never_screen_timeout",
+            "runtime_kswapd_ui_aot_privacy",
+            "enable_gallery_ai_full",
+            "enable_app_market_sau_updates",
+            "patch_contacts_boot_crash",
+            "patch_oshare_and_wallpapers",
+            "patch_cts_600ms_and_launcher",
+            "enable_themestore_region_fix",
+            "enable_per_app_identity_spoof",
+        )
+        active_adoptions = [k for k in adoption_keys if self.options.get(k, True)]
+        self.log(
+            "info",
+            f"  [PIPA] Active adoptions: {', '.join(active_adoptions) if active_adoptions else 'none'}",
+        )
 
         # 1. my_stock
         self.log("info", "  [1/6] Preparing my_stock...")
@@ -1936,11 +2382,29 @@ class PortBuilderJob:
                 old_names -= always_remove_stock
                 if sub == "priv-app":
                     old_names.add("OppoWeather2")
+                    if self.options.get("enable_app_market_sau_updates", True):
+                        old_names.add("KeKeMarket")
                 if sub == "app" and self.options["unblock_ai_apps"]:
                     old_names.add("AIMemory")
+                if sub == "del-app" and self.options.get("enable_themestore_region_fix", False):
+                    old_names.add("KeKeThemeSpace")
                 for p in sorted(new_d.iterdir()):
                     if p.is_dir() and (p.name not in old_names or p.name in always_remove_stock):
                         shutil.rmtree(p)
+
+        sysapps = _load_v2_mod(scripts_dir / "tools", "patch_system_apps", "patch_system_apps.py")
+        if self.options.get("enable_themestore_region_fix", False):
+            ts_del = tree_dir / "my_stock/del-app/KeKeThemeSpace"
+            ts_app = tree_dir / "my_stock/app/KeKeThemeSpace"
+            if ts_del.is_dir():
+                if ts_app.exists():
+                    shutil.rmtree(ts_app)
+                ts_app.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(ts_del), str(ts_app))
+            elif not ts_app.exists() and (old_tree / "my_stock/del-app/KeKeThemeSpace").is_dir():
+                _copy_any(old_tree / "my_stock/del-app/KeKeThemeSpace", ts_app)
+            if (ts_app / "KeKeThemeSpace.apk").is_file():
+                sysapps.patch_themestore_region(ts_app / "KeKeThemeSpace.apk", log_fn=self.log)
 
         weather_perm = old_tree / "my_stock/etc/permissions/privapp-permissions-com.coloros.weather2.xml"
         if weather_perm.is_file():
@@ -1955,20 +2419,20 @@ class PortBuilderJob:
         if rm_feat_src.is_file():
             _copy_any(rm_feat_src, tree_dir / "my_stock/etc/extension/realme_stock_app_common_extend_features.xml")
 
-        # Restore 4 Gallery AI Photo Editor flags + EU uxdesign hosts + disable Breeno launcher entry
-        _upsert_app_features(
-            tree_dir / "my_stock/etc/extension/com.oplus.app-features.xml",
-            {
-                "com.oplus.uxdesign.icons.host": "String:https://gui-server-eu.allawnos.com",
-                "com.oplus.uxdesign.language.host": "String:https://lang-server-eu.allawnos.com",
-                "com.oplus.uxdesign.uxcolor.host": "String:https://globalcolor-service-eu.allawnos.com",
-                "com.android.launcher.INDICATOR_BREENO_ENTRY_ENABLE": "boolean:false",
-                "os.graphic.gallery.photoeditor.ailighting": "boolean:true",
-                "os.graphic.gallery.photoeditor.eliminate_pen": "boolean:true",
-                "os.graphic.gallery.photoeditor.ai_retoucher": "boolean:true",
-                "os.graphic.gallery.photoeditor.auto_correction": "boolean:true",
-            },
-        )
+        # Unlock Gallery AI Photo Editor flags + EU uxdesign hosts + disable Breeno launcher entry
+        ms_app_xml = tree_dir / "my_stock/etc/extension/com.oplus.app-features.xml"
+        ms_updates: dict[str, str] = {
+            "com.oplus.uxdesign.icons.host": "String:https://gui-server-eu.allawnos.com",
+            "com.oplus.uxdesign.language.host": "String:https://lang-server-eu.allawnos.com",
+            "com.oplus.uxdesign.uxcolor.host": "String:https://globalcolor-service-eu.allawnos.com",
+            "com.android.launcher.INDICATOR_BREENO_ENTRY_ENABLE": "boolean:false",
+        }
+        if self.options.get("enable_gallery_ai_full", True):
+            ms_updates.update(GALLERY_AI_FULL_FEATURES)
+        else:
+            ms_updates.update(GALLERY_AI_BASELINE_FEATURES)
+            _remove_app_features(ms_app_xml, GALLERY_AI_EXTRA_KEYS)
+        _upsert_app_features(ms_app_xml, ms_updates)
 
         # Remove 141 MB disabled Omoji.opex
         omoji_opex = tree_dir / "my_stock/opex/Omoji.opex"
@@ -1984,6 +2448,18 @@ class PortBuilderJob:
         if self.options["unblock_ai_apps"]:
             s128.patch_app_v2(tree_dir, check_only=False)
             s128.patch_my_stock_features(tree_dir, check_only=False)
+
+        if self.options.get("patch_contacts_boot_crash", False):
+            sysapps.patch_contacts_preinflate(
+                tree_dir / "my_stock/priv-app/Contacts/Contacts.apk", log_fn=self.log
+            )
+        if self.options.get("patch_oshare_and_wallpapers", True):
+            sysapps.patch_oshare_tee(
+                tree_dir / "my_stock/priv-app/OShare/OShare.apk", log_fn=self.log
+            )
+            sysapps.patch_wallpapers_blur_entry(
+                tree_dir / "my_stock/priv-app/Wallpapers/Wallpapers.apk", log_fn=self.log
+            )
 
         # 2. my_manifest
         self._check_cancel()
@@ -2332,11 +2808,42 @@ class PortBuilderJob:
         if self.options["unlock_call_recording"]:
             s127.patch_call_recording(tree_dir, check_only=False)
         s127.patch_my_product_oplus_features(tree_dir, check_only=False)
+        mp_oplus_xml = tree_dir / "my_product/etc/extension/com.oplus.oplus-feature.xml"
+        mp_app_xml = tree_dir / "my_product/etc/extension/com.oplus.app-features.xml"
+        if self.options.get("enable_dual_wifi", True):
+            _ensure_oplus_features(mp_oplus_xml, ("oplus.software.wlan.dual_sta",))
+        else:
+            _remove_oplus_features(mp_oplus_xml, ("oplus.software.wlan.dual_sta",))
+        if self.options.get("enable_never_screen_timeout", True):
+            _ensure_oplus_features(mp_oplus_xml, ("oplus.software.screen_off_never_support",))
+            _upsert_app_features(mp_app_xml, {"com.android.settings.show_never_timeout": "boolean:true"})
+        else:
+            _remove_oplus_features(mp_oplus_xml, ("oplus.software.screen_off_never_support",))
+            _remove_app_features(mp_app_xml, ("com.android.settings.show_never_timeout",))
 
         # 5. product
         self._check_cancel()
         self.log("info", "  [5/6] Preparing product...")
-        _set_props(tree_dir / "product/etc/build.prop", {}, remove_keys={"ro.vulkan.layers.oem"})
+        prod_props: dict[str, str] = {}
+        prod_remove: set[str] = {"ro.vulkan.layers.oem"}
+        if self.options.get("sf_no_unsignaled_latch", True):
+            prod_props["oplus.debug.sf.latch_unsignaled"] = "0"
+        else:
+            prod_remove.add("oplus.debug.sf.latch_unsignaled")
+        if self.options.get("disable_unsupported_idle_maint", True):
+            prod_props["persist.sys.oplus.disableCompressDedup"] = "1"
+            prod_props["persist.sys.oplus.disableTurboPocket"] = "1"
+        else:
+            prod_remove.update({"persist.sys.oplus.disableCompressDedup", "persist.sys.oplus.disableTurboPocket"})
+        if self.options.get("bt_audio_sharing", True):
+            prod_props["ro.oplus.audio.support.audio_sharing"] = "true"
+        else:
+            prod_remove.add("ro.oplus.audio.support.audio_sharing")
+        _set_props(
+            tree_dir / "product/etc/build.prop",
+            prod_props,
+            remove_keys=prod_remove,
+        )
         # Remove orphaned OP16 Vulkan ColorX layer
         for rel in ("product/lib/vulkan/libVkLayerColorX.so", "product/lib64/vulkan/libVkLayerColorX.so"):
             vk_so = tree_dir / rel
@@ -2346,6 +2853,33 @@ class PortBuilderJob:
         nand_src = old_tree / "product/bin/init.oplus.nandswap.sh"
         if nand_src.is_file():
             _copy_any(nand_src, tree_dir / "product/bin/init.oplus.nandswap.sh")
+        photos_xml_dst = tree_dir / "product/etc/sysconfig/gt2pro-photos.xml"
+        if self.options.get("enable_per_app_identity_spoof", True):
+            photos_xml_dst.parent.mkdir(parents=True, exist_ok=True)
+            photos_xml_dst.write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<!-- GT2 Pro ColorOS 17: Google Photos Pixel XL (PIXEL_2016) original-quality unlimited backup feature -->\n'
+                '<config>\n'
+                '    <feature name="com.google.android.apps.photos.NEXUS_PRELOAD" />\n'
+                '    <feature name="com.google.android.apps.photos.nexus_preload" />\n'
+                '</config>\n',
+                encoding="utf-8",
+            )
+            photos_xml_dst.chmod(0o644)
+            p_fc = tree_dir / "config/product_file_contexts"
+            if p_fc.is_file():
+                fc_t = p_fc.read_text(encoding="utf-8", errors="replace")
+                fc_ln = r"/etc/sysconfig/gt2pro-photos\.xml u:object_r:system_file:s0"
+                if fc_ln not in fc_t:
+                    p_fc.write_text(fc_t.rstrip("\n") + "\n" + fc_ln + "\n", encoding="utf-8")
+            p_fs = tree_dir / "config/product_fs_config"
+            if p_fs.is_file():
+                fs_t = p_fs.read_text(encoding="utf-8", errors="replace")
+                fs_ln = "/etc/sysconfig/gt2pro-photos.xml 0 0 0644"
+                if fs_ln not in fs_t:
+                    p_fs.write_text(fs_t.rstrip("\n") + "\n" + fs_ln + "\n", encoding="utf-8")
+        elif photos_xml_dst.exists():
+            photos_xml_dst.unlink()
         if use_latest_cam:
             if self.camera_libs_zip.is_file():
                 with zipfile.ZipFile(self.camera_libs_zip, "r") as zf:
@@ -2463,8 +2997,8 @@ class PortBuilderJob:
             remove_keys={"ro.hardware.uwb_uci", "persist.vendor.bluetooth.haltest"},
         )
 
-        # #29 audit: remove app/OTA (duplicate com.oplus.ota collision) + 20 CN/OTA/Satellite/Logging/Subsys apps
-        se_bloat_rels = (
+        # #29 audit: remove app/OTA (duplicate com.oplus.ota collision) + CN/OTA/Satellite/Logging/Subsys apps
+        se_bloat_rels = [
             "app/OTA",
             "app/CrsVcrbtSwitch",
             "app/LogTrialCommercial",
@@ -2473,14 +3007,14 @@ class PortBuilderJob:
             "app/OplusLocationService",
             "app/PostmanService",
             "app/RsmcSatelliteAuth",
-            "app/SAUHelper",
             "app/SubsystemApp",
-            "app/SystemAppUpdateService",
             "app/TTSatelliteAuth",
             "priv-app/BeidouMsgService",
             "priv-app/SubsysInterfacePlugin",
             "priv-app/UpgradeGuide",
-        )
+        ]
+        if not self.options.get("enable_app_market_sau_updates", True):
+            se_bloat_rels.extend(["app/SAUHelper", "app/SystemAppUpdateService"])
         for rel in se_bloat_rels:
             p = tree_dir / "system_ext" / rel
             if p.is_dir():
@@ -2544,6 +3078,7 @@ class PortBuilderJob:
                     'fi\n'
                 )
                 rt_sh.write_text(rt_txt.rstrip("\n") + "\n" + cam_compile_block, encoding="utf-8")
+            _sync_runtime_pipa_block(rt_sh, self.options.get("runtime_kswapd_ui_aot_privacy", True))
         for pat in ("*gt2pro*", "*dolby*"):
             for f in (old_tree / "system_ext/etc/permissions").glob(pat):
                 if "chargelimit" in f.name.lower() or "displaycolor" in f.name.lower():
@@ -2622,6 +3157,21 @@ class PortBuilderJob:
             if oat_dir.is_dir():
                 for f in list(oat_dir.glob("oplus-wifi-service.*")):
                     f.unlink()
+
+        if self.options.get("enable_dual_wifi", True):
+            _patch_dual_sta_wifi_list(tree_dir / "system_ext/etc/sys_wifi_par_config_list.xml")
+
+        if self.options.get("enable_app_market_sau_updates", True):
+            sau_apk = tree_dir / "system_ext/app/SystemAppUpdateService/SystemAppUpdateService.apk"
+            if sau_apk.is_file():
+                sau_mod = _load_v2_mod(scripts_dir / "tools", "patch_sau", "patch_sau.py")
+                sau_mod.patch_sau_apk(sau_apk, log_fn=self.log)
+
+        if self.options.get("patch_cts_600ms_and_launcher", True):
+            # Patch OplusLauncher.apk only (keeps SystemUI.apk 100% original for apksigner O=Oplus verification)
+            launcher_apk = tree_dir / "system_ext/priv-app/OplusLauncher/OplusLauncher.apk"
+            sysapps.patch_cts_navhandle_600ms(launcher_apk, ms=600, log_fn=self.log)
+            sysapps.patch_launcher_corner_rot(launcher_apk, log_fn=self.log)
 
         self._set_step("prepare_trees", "done", 65)
 

@@ -110,6 +110,51 @@ def patch_color_mode(dex: bytes) -> bytes:
     return bytes(b)
 
 
+def silence_battery_hal_err_log(dx_cls, dex: bytes) -> bytes:
+    """Silence spurious OplusBatteryService 'getBroadcastDataFromHal err: ' Slog.e (-22 uint32)."""
+    dx = dx_cls(dex)
+    hits = [coff for nm, coff in dx.class_methods("Lcom/android/server/OplusBatteryService;") if nm == "getDataFromHalByUpdate"]
+    if not hits:
+        print("  [SKIP] battery_hal_log: OplusBatteryService.getDataFromHalByUpdate not found")
+        return dex
+    str_cnt = struct.unpack_from("<I", dex, 56)[0]
+    meth_cnt = struct.unpack_from("<I", dex, 88)[0]
+    s_err_idx = next((i for i in range(str_cnt) if dx.get_str(i) == "getBroadcastDataFromHal err: "), None)
+    if s_err_idx is None:
+        print("  [SKIP] battery_hal_log: error string not found in dex")
+        return dex
+    b = bytearray(dex)
+    patched = 0
+    for coff in hits:
+        w = dx.insns(coff)
+        for k in range(len(w) - 3):
+            op = w[k] & 0xFF
+            if op == 0x1A:
+                s_idx = w[k + 1]
+            elif op == 0x1B and k + 2 < len(w):
+                s_idx = w[k + 1] | (w[k + 2] << 16)
+            else:
+                continue
+            if s_idx != s_err_idx:
+                continue
+            for j in range(k + 2, min(len(w) - 3, k + 28)):
+                if (w[j] & 0xFF) == 0x71 and w[j + 3] == 0x000E:
+                    mid = w[j + 1]
+                    if mid >= meth_cnt:
+                        continue
+                    mc, _, mn = struct.unpack_from("<HHI", dex, dx.meth_off + 8 * mid)
+                    if dx.get_type(mc) == "Landroid/util/Slog;" and dx.get_str(mn) == "e":
+                        off = coff + 16 + j * 2
+                        struct.pack_into("<3H", b, off, 0x0000, 0x0000, 0x0000)
+                        patched += 1
+                        print(f"  [PATCH] battery_hal_log: silenced Slog.e in getDataFromHalByUpdate @ {off:#x}")
+                        break
+            break
+    if not patched:
+        print("  [SKIP] battery_hal_log: Slog.e site not matched uniquely; left untouched")
+    return bytes(b)
+
+
 def write_zip_with_replacements(src_jar: Path, dst_jar: Path, repl: dict[str, bytes]) -> None:
     with zipfile.ZipFile(src_jar, "r") as zin, zipfile.ZipFile(dst_jar, "w", compression=zipfile.ZIP_DEFLATED) as zout:
         for info in zin.infolist():
@@ -203,6 +248,8 @@ def main() -> None:
         assert o_jar.is_file(), f"oplus-services.jar not found under {fw}"
         with zipfile.ZipFile(o_jar, "r") as zf:
             od1 = patch_color_mode(zf.read("classes.dex"))
+            bhl_mod = load_mod("bhl_mod", "tools/patch_battery_hal_loop.py")
+            od1 = bhl_mod.patch_battery_hal_dex(od1)
             od3 = zf.read("classes3.dex")
             od3 = patch_method_uoff(
                 s92.Dex, od3,
@@ -235,11 +282,18 @@ def main() -> None:
         shutil.copyfile(patched_o, o_jar)
         (fw / "oplus-services.jar.fsv_meta").write_bytes(s31.build_meta(o_jar.read_bytes()))
 
-        oat_dir = fw / "oat/arm64"
-        if oat_dir.is_dir():
-            for pat in ("services.*", "oplus-services.*"):
-                for f in list(oat_dir.glob(pat)):
-                    f.unlink()
+        # 3. Patch framework.jar (Per-App Device Identity: Google Photos Pixel XL, Games, Netflix)
+        fw_jar = fw / "framework.jar"
+        if fw_jar.is_file():
+            ps_mod = load_mod("patch_framework_propspoof", "tools/propspoof/patch_framework_propspoof.py")
+            ps_mod.patch_framework_jar(fw_jar)
+            (fw / "framework.jar.fsv_meta").write_bytes(s31.build_meta(fw_jar.read_bytes()))
+
+        for arch_oat in (fw / "oat/arm64", fw / "oat/arm"):
+            if arch_oat.is_dir():
+                for pat in ("services.*", "oplus-services.*", "framework.*"):
+                    for f in list(arch_oat.glob(pat)):
+                        f.unlink()
 
         tmp_img = td / "system_new.img"
         s31.run([

@@ -12,6 +12,7 @@ Preserves v2/30_tree/ untouched. Includes ALL lessons verified live on 2ddcd81c:
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import shutil
 import subprocess
@@ -69,7 +70,7 @@ REMOVED_MY_STOCK_CN_PKGS = {
     "com.oppo.ctautoregist", "com.oplus.contentportal", "com.oplus.cota",
     "com.oplus.statistics.rom", "com.oplus.framework.network.drs",
     "com.heytap.quicksearchbox", "com.heytap.speechassist", "com.oplus.appdetail",
-    "com.heytap.market", "com.oplus.themestore", "com.ted.number", "com.oplus.ocar",
+    "com.oplus.themestore", "com.ted.number", "com.oplus.ocar",
     "com.coloros.remoteguardservice", "com.oplus.sos", "com.coloros.sceneservice",
     "com.oplus.travelengine", "com.oplus.dmp",
     "com.opos.ads", "com.coloros.assistantscreen", "com.heytap.browser",
@@ -84,6 +85,27 @@ REMOVED_MY_STOCK_CN_PKGS = {
     "com.nearme.gamecenter", "com.heytap.health", "com.heytap.music",
     "com.oneplus.bbs", "com.oppo.store", "com.oplus.play", "com.oplus.phonemanagerlite",
     "com.oplus.riderMode", "com.redteamobile.roaming", "com.tick.service", "com.oplus.tips",
+}
+
+GALLERY_AI_FULL_FEATURES: dict[str, str] = {
+    "os.graphic.gallery.photoeditor.aibesttake": "int:1",
+    "os.graphic.gallery.photoeditor.ailighting": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_retoucher": "boolean:true",
+    "os.graphic.gallery.photoeditor.eliminate_pen": "boolean:true",
+    "os.graphic.gallery.photoeditor.auto_correction": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_deblur": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_dereflection": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_composition": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_hd": "boolean:true",
+    "os.graphic.gallery.photoeditor.ai_eliminate": "boolean:true",
+    "os.graphic.gallery.photoeditor.local_hdr": "boolean:true",
+    "os.graphic.gallery.photoeditor.olive.slow_motion": "boolean:true",
+    "com.oplus.gallery3d.rm_ai_deblur_support": "boolean:true",
+    "com.oplus.gallery3d.aihd_support": "boolean:true",
+    "com.oplus.gallery3d.ai_eliminate_rm_support": "boolean:true",
+    "os.graphic.gallery.search.andes_search": "boolean:true",
+    "os.graphic.gallery.supertextv2": "boolean:true",
+    "os.graphic.gallery.supertextv1.ocr": "boolean:true",
 }
 
 OP16_ONLY_MY_PRODUCT_PROPS = (
@@ -214,6 +236,104 @@ def _upsert_app_features(xml_path: Path, updates: dict[str, str],
     ET.parse(xml_path)
 
 
+def _ensure_oplus_features(xml_path: Path, features: tuple[str, ...]) -> None:
+    if not xml_path.is_file():
+        return
+    txt = xml_path.read_text(encoding="utf-8", errors="replace")
+    to_add = [f'\t<oplus-feature name="{feat}"/>' for feat in features if f'"{feat}"' not in txt]
+    if to_add and "</oplus-config>" in txt:
+        txt = txt.replace("</oplus-config>", "\n".join(to_add) + "\n</oplus-config>", 1)
+        xml_path.write_text(txt, encoding="utf-8")
+        ET.parse(xml_path)
+
+
+def _patch_dual_sta_wifi_list(xml_path: Path) -> None:
+    if not xml_path.is_file():
+        return
+    txt = xml_path.read_text(encoding="utf-8", errors="replace")
+    changed = False
+    if ",com.android.chrome</NETWORK_DUAL_STA_APPS_EXP>" not in txt and "</NETWORK_DUAL_STA_APPS_EXP>" in txt:
+        txt = txt.replace("</NETWORK_DUAL_STA_APPS_EXP>", ",com.android.chrome</NETWORK_DUAL_STA_APPS_EXP>", 1)
+        changed = True
+    if ",com.android.vending</NETWORK_DUAL_STA_DOWNLOAD_APPS>" not in txt and "</NETWORK_DUAL_STA_DOWNLOAD_APPS>" in txt:
+        txt = txt.replace("</NETWORK_DUAL_STA_DOWNLOAD_APPS>", ",com.android.vending</NETWORK_DUAL_STA_DOWNLOAD_APPS>", 1)
+        changed = True
+    if changed:
+        xml_path.write_text(txt, encoding="utf-8")
+        ET.parse(xml_path)
+
+
+def _extract_apk_arm64_libs(app_dir: Path, apk_name: str, cfg_dir: Path | None = None, part_name: str = "my_stock") -> int:
+    apk_p = app_dir / apk_name
+    if not apk_p.is_file():
+        return 0
+    extracted: list[str] = []
+    with zipfile.ZipFile(apk_p, "r") as zf:
+        sos = [i for i in zf.infolist() if i.filename.startswith("lib/arm64-v8a/") and i.filename.endswith(".so")]
+        if not sos:
+            return 0
+        lib_root = app_dir / "lib"
+        arm64_dir = lib_root / "arm64"
+        lib_root.mkdir(exist_ok=True)
+        lib_root.chmod(0o755)
+        arm64_dir.mkdir(exist_ok=True)
+        arm64_dir.chmod(0o755)
+        for info in sos:
+            so_name = Path(info.filename).name
+            dst = arm64_dir / so_name
+            dst.write_bytes(zf.read(info.filename))
+            dst.chmod(0o644)
+            extracted.append(so_name)
+    if cfg_dir and cfg_dir.is_dir():
+        rel_dir = f"/{app_dir.parent.name}/{app_dir.name}"
+        fc = cfg_dir / f"{part_name}_file_contexts"
+        if fc.is_file():
+            fc_t = fc.read_text(encoding="utf-8", errors="replace")
+            fc_lines = [f"{rel_dir}/lib u:object_r:system_file:s0", f"{rel_dir}/lib/arm64 u:object_r:system_file:s0"] + [
+                f"{rel_dir}/lib/arm64/{n.replace('.', r'\\.')} u:object_r:system_file:s0" for n in sorted(extracted)
+            ]
+            add_fc = [ln for ln in fc_lines if ln not in fc_t]
+            if add_fc:
+                fc.write_text(fc_t.rstrip("\n") + "\n" + "\n".join(add_fc) + "\n", encoding="utf-8")
+        fs = cfg_dir / f"{part_name}_fs_config"
+        if fs.is_file():
+            fs_t = fs.read_text(encoding="utf-8", errors="replace")
+            fs_lines = [f"{rel_dir}/lib 0 0 0755", f"{rel_dir}/lib/arm64 0 0 0755"] + [
+                f"{rel_dir}/lib/arm64/{n} 0 0 0644" for n in sorted(extracted)
+            ]
+            add_fs = [ln for ln in fs_lines if ln not in fs_t]
+            if add_fs:
+                fs.write_text(fs_t.rstrip("\n") + "\n" + "\n".join(add_fs) + "\n", encoding="utf-8")
+    print(f"  {part_name}: extracted {len(extracted)} arm64 .so libs for {app_dir.name}")
+    return len(extracted)
+
+
+def _append_sepolicy_dontaudit(tree_root: Path) -> None:
+    se_dir = tree_root / "system_ext/etc/selinux"
+    map_p = se_dir / "mapping/202604.cil"
+    if not se_dir.is_dir():
+        return
+    map_bytes = map_p.read_bytes() if map_p.is_file() else b""
+    block = (
+        "\n; GT2 Pro port: silence harmless recurring SELinux denials in dmesg\n"
+        "(dontaudit system_server vendor_tcmd (unix_stream_socket (connectto)))\n"
+        "(dontaudit crash_dump init (process (ptrace)))\n"
+    )
+    for cil_name, sha_name in (
+        ("system_ext_sepolicy.cil", "system_ext_sepolicy_and_mapping.sha256"),
+        ("system_ext_sepolicy_debug.cil", "system_ext_sepolicy_and_mapping_debug.sha256"),
+    ):
+        cil_p = se_dir / cil_name
+        if not cil_p.is_file():
+            continue
+        txt = cil_p.read_text(encoding="utf-8", errors="replace")
+        if "(dontaudit system_server vendor_tcmd" not in txt:
+            cil_p.write_text(txt.rstrip("\n") + "\n" + block, encoding="utf-8")
+        if map_bytes:
+            h = hashlib.sha256(cil_p.read_bytes() + map_bytes).hexdigest()
+            (se_dir / sha_name).write_text(h + "\n", encoding="utf-8")
+
+
 def step_my_stock() -> None:
     print("== [1/6] my_stock ==")
     # Promote donor 17.0.2.302 del-app/OppoWeather2 -> priv-app/OppoWeather2 BEFORE debloating del-app/!
@@ -226,11 +346,12 @@ def step_my_stock() -> None:
         print("  my_stock: promoted donor del-app/OppoWeather2 -> priv-app/OppoWeather2")
     elif not w_dst.exists():
         copy_any(OLD / "my_stock/priv-app/OppoWeather2", w_dst)
+    _extract_apk_arm64_libs(w_dst, "OppoWeather2.apk", NEW / "config", "my_stock")
 
-    # Whitelist extra apps to keep from donor 17.0.2.302 (AIMemory for stage128, promoted OppoWeather2, SukiSUNova)
+    # Whitelist extra apps to keep from donor 17.0.2.302 (AIMemory, promoted OppoWeather2, KeKeMarket, SukiSUNova)
     keep_extra = {
         "app": {"AIMemory"},
-        "priv-app": {"OppoWeather2"},
+        "priv-app": {"OppoWeather2", "KeKeMarket"},
         "del-app": {"SukiSUNova"},
     }
     always_remove_stock = {
@@ -299,14 +420,17 @@ def step_my_stock() -> None:
     s128.patch_app_v2(NEW, check_only=False)
     s128.patch_my_stock_features(NEW, check_only=False)
 
-    # Restore 4 Gallery AI Photo Editor flags, EU uxdesign hosts, disable Breeno entry, strip dead CN flags
+    sysapps = load_mod("patch_system_apps", "tools/patch_system_apps.py")
+    # Contacts.apk must keep original OPPO v3 signature (CHUNKED_SHA512); in-place DEX edit breaks Contacts on clean flash.
+    # sysapps.patch_contacts_preinflate(NEW / "my_stock/priv-app/Contacts/Contacts.apk")
+    sysapps.patch_oshare_tee(NEW / "my_stock/priv-app/OShare/OShare.apk")
+    sysapps.patch_wallpapers_blur_entry(NEW / "my_stock/priv-app/Wallpapers/Wallpapers.apk")
+
+    # Unlock all Gallery AI Photo Editor flags, EU uxdesign hosts, disable Breeno entry, strip dead CN flags
     _upsert_app_features(
         NEW / "my_stock/etc/extension/com.oplus.app-features.xml",
         updates={
-            "os.graphic.gallery.photoeditor.ai_retoucher": "boolean:true",
-            "os.graphic.gallery.photoeditor.ailighting": "boolean:true",
-            "os.graphic.gallery.photoeditor.auto_correction": "boolean:true",
-            "os.graphic.gallery.photoeditor.eliminate_pen": "boolean:true",
+            **GALLERY_AI_FULL_FEATURES,
             "com.oplus.uxdesign.icons.host": "String:https://gui-server-eu.allawnos.com",
             "com.oplus.uxdesign.language.host": "String:https://lang-server-eu.allawnos.com",
             "com.oplus.uxdesign.uxcolor.host": "String:https://globalcolor-service-eu.allawnos.com",
@@ -704,11 +828,38 @@ def step_my_product() -> None:
     s127 = load_mod("s127", "stage127_unlock_features.py")
     s127.patch_call_recording(NEW, check_only=False)
     s127.patch_my_product_oplus_features(NEW, check_only=False)
+    _ensure_oplus_features(
+        NEW / "my_product/etc/extension/com.oplus.oplus-feature.xml",
+        (
+            "oplus.software.wlan.dual_sta",
+            "oplus.software.screen_off_never_support",
+            "oplus.software.audio.super_volume",
+            "oplus.software.audio.super_volume_3x",
+            "oplus.software.audio.super_volume.multi_level",
+            "oplus.software.audio.haptic_channel_support",
+            "oplus.software.display.wcg_2.0_support",
+        ),
+    )
+    _upsert_app_features(
+        NEW / "my_product/etc/extension/com.oplus.app-features.xml",
+        {"com.android.settings.show_never_timeout": "boolean:true"},
+    )
 
 
 def step_product() -> None:
     print("== [5/6] product ==")
-    set_props(NEW / "product/etc/build.prop", {}, remove_keys={"ro.vulkan.layers.oem"})
+    set_props(
+        NEW / "product/etc/build.prop",
+        {
+            "oplus.debug.sf.latch_unsignaled": "0",
+            "debug.sf.latch_unsignaled": "0",
+            "debug.sf.disable_backpressure": "0",
+            "persist.sys.oplus.disableCompressDedup": "1",
+            "persist.sys.oplus.disableTurboPocket": "1",
+            "ro.oplus.audio.support.audio_sharing": "true",
+        },
+        remove_keys={"ro.vulkan.layers.oem"},
+    )
 
     # Remove orphaned OP16 Vulkan layer binaries (ro.vulkan.layers.oem already stripped)
     for rel in ("lib/vulkan/libVkLayerColorX.so", "lib64/vulkan/libVkLayerColorX.so"):
@@ -723,6 +874,12 @@ def step_product() -> None:
         NEW / "product/bin/init.oplus.nandswap.sh",
     )
     (NEW / "product/bin/init.oplus.nandswap.sh").chmod(0o755)
+
+    # Google Photos Pixel XL NEXUS_PRELOAD feature XML
+    photos_xml = OLD / "product/etc/sysconfig/gt2pro-photos.xml"
+    if photos_xml.is_file():
+        copy_any(photos_xml, NEW / "product/etc/sysconfig/gt2pro-photos.xml")
+        (NEW / "product/etc/sysconfig/gt2pro-photos.xml").chmod(0o644)
 
     for src_f in (CAM155 / "product/framework").rglob("*"):
         if src_f.is_file():
@@ -811,11 +968,10 @@ def step_system_ext() -> None:
         remove_keys={"ro.hardware.uwb_uci", "persist.vendor.bluetooth.haltest"},
     )
 
-    # Remove app/OTA (duplicate com.oplus.ota collision with OplusOtaStub) + 20 CN/OTA/Satellite/Logging/Subsys apps (~184 MiB)
+    # Remove app/OTA (duplicate com.oplus.ota collision with OplusOtaStub) + 18 CN/OTA/Satellite/Logging/Subsys apps
+    # Keep app/SystemAppUpdateService + app/SAUHelper for ColorOS system app updates (patched below via patch_sau.py)
     for rel in (
         "app/OTA",
-        "app/SystemAppUpdateService",
-        "app/SAUHelper",
         "app/LogTrialCommercial",
         "app/PostmanService",
         "app/OplusLocationService",
@@ -929,7 +1085,20 @@ def step_system_ext() -> None:
                           capture_output=True, text=True, check=True).stdout
     assert "O=Oplus" in cert, f"SystemUI.apk is NOT signed with original OPPO key!\n{cert}"
 
+    sysapps = load_mod("patch_system_apps", "tools/patch_system_apps.py")
+    launcher_apk = NEW / "system_ext/priv-app/OplusLauncher/OplusLauncher.apk"
+    sysapps.patch_cts_navhandle_600ms(launcher_apk, ms=600)
+    sysapps.patch_launcher_corner_rot(launcher_apk)
+
     patch_softap_1702()
+    _patch_dual_sta_wifi_list(NEW / "system_ext/etc/sys_wifi_par_config_list.xml")
+
+    sau_apk = NEW / "system_ext/app/SystemAppUpdateService/SystemAppUpdateService.apk"
+    if sau_apk.is_file():
+        sau_mod = load_mod("patch_sau", "tools/patch_sau.py")
+        sau_mod.patch_sau_apk(sau_apk)
+
+    _append_sepolicy_dontaudit(NEW)
 
 
 def main() -> None:

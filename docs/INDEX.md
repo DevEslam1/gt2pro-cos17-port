@@ -8,8 +8,11 @@
 
 ## 2. بورت 17.0.2.302 (OnePlus 16)
 - `OP16_1702_PORT_NOTES.md` — كل المشاكل والحلول
+- `DIAGNOSTIC_AND_FIXES_1702.md` — توثيق مشاكل اللوج الحي وحلولها ونتائج الفحص بعد التفليش (قبل وبعد)
+- `PIPA_PORT_ADOPTIONS.md` — الإضافات والتحسينات والأدوات المنقولة من `pipa-cos17-port` + تحديثات أداة البناء `v2/port_builder_app` وبناء 17.0.2
 - `CAMERA_1702_FULL_GUIDE.md` / `CAMERA_1702.md` — الكاميرا الجديدة + 7 مكتبات + Starry Mode
 - سكربتات البناء: `../scripts/port_1702/` (`build_1702_system.py`, `build_1702_trees.py`, `package_1702.py`)
+- أدوات مساعدة: `../scripts/tools/` (`repack_keep_sigblock.py`, `featureaudit/`)
 
 ## 3. تقارير التدقيق (Stock vs Donor vs Port)
 | البارتشن | التقرير |
@@ -32,5 +35,3 @@
 - كيرنل: `KERNEL.md`, `DIAGNOSTIC_REPORT_v3.4.md`
 - كاميرا قديمة: `OP16_CAMERA.md`, `UNLOCKS_AND_CAMERA_155.md`
 - أخرى: `MODULE_BAKE.md`, `PATCH_REVIEW.md`, `PATCH_AUDIT_AUTO.md`, `REMAINING_AUDIT.md`, `VENDOR_AUDIT.md`, `deleted_lockscreen_aod.md`
-</Parameter>
-<parameter name="Overwrite">true

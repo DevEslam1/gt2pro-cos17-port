@@ -58,11 +58,13 @@ from engine import (  # noqa: E402
     PIPELINE_STEPS,
     SUPER_GROUP_LIMIT,
     PortBuilderJob,
+    _version_sort_key,
     cleanup_work_dir,
     fetch_github_release,
     get_defaults,
     get_work_dir_usage,
     inspect_inputs,
+    resolve_latest_defaults,
     utc_now_iso,
 )
 from donor_guard import scan_port_guard  # noqa: E402
@@ -109,11 +111,27 @@ def load_profile() -> dict[str, Any]:
                 base.update(saved)
         except Exception:
             pass
-    # Auto-heal stale recovery/addon paths if user replaced the file in inputs/
-    for key in ("recovery_path", "kernel_path", "colorlab_path", "pui_installer_path", "camera_libs_zip"):
+    # Auto-heal stale or older recovery/addon paths when user drops a newer version in inputs/
+    for key in (
+        "recovery_path",
+        "kernel_path",
+        "colorlab_path",
+        "pui_installer_path",
+        "camera_libs_zip",
+        "camera_apk_path",
+        "donor_path",
+    ):
         val = base.get(key)
-        if val and not Path(val).exists() and defaults.get(key) and Path(defaults[key]).exists():
-            base[key] = defaults[key]
+        dflt = defaults.get(key)
+        if not dflt or not Path(dflt).exists():
+            continue
+        if not val or not Path(val).exists():
+            base[key] = dflt
+            continue
+        vp, dp = Path(val), Path(dflt)
+        if vp.is_file() and dp.is_file() and vp.parent.resolve() == dp.parent.resolve():
+            if _version_sort_key(dp) > _version_sort_key(vp):
+                base[key] = dflt
     return base
 
 
@@ -182,21 +200,22 @@ class BuildManager:
             if self._job is not None and self._job.snapshot()["running"]:
                 return False, {"error": "A build job is already running", "job_id": self._job.job_id}
             self._logs.clear()
+            latest = resolve_latest_defaults()
             job = PortBuilderJob(
-                stock_path=payload.get("stock_path") or DEFAULT_STOCK_PATH,
-                donor_path=payload.get("donor_path") or DEFAULT_DONOR_PATH,
-                base_port_path=payload.get("base_port_path") or DEFAULT_BASE_PORT_PATH,
+                stock_path=payload.get("stock_path") or latest["stock_path"],
+                donor_path=payload.get("donor_path") or latest["donor_path"],
+                base_port_path=payload.get("base_port_path") or latest["base_port_path"],
                 work_dir=payload.get("work_dir") or DEFAULT_WORK_DIR,
                 output_zip=payload.get("output_zip") or DEFAULT_OUTPUT_ZIP,
                 options=payload.get("options") or {},
                 on_log=self._on_log,
                 on_status=self._on_status,
-                kernel_path=payload.get("kernel_path") or DEFAULT_KERNEL_PATH,
-                recovery_path=payload.get("recovery_path") or DEFAULT_RECOVERY_PATH,
-                colorlab_path=payload.get("colorlab_path") or DEFAULT_COLORLAB_PATH,
-                pui_installer_path=payload.get("pui_installer_path") or DEFAULT_PUI_INSTALLER_PATH,
-                camera_libs_zip=payload.get("camera_libs_zip") or DEFAULT_CAMERA_LIBS_ZIP,
-                camera_apk_path=payload.get("camera_apk_path") if "camera_apk_path" in payload else DEFAULT_CAMERA_APK_PATH,
+                kernel_path=payload.get("kernel_path") or latest["kernel_path"],
+                recovery_path=payload.get("recovery_path") or latest["recovery_path"],
+                colorlab_path=payload.get("colorlab_path") or latest["colorlab_path"],
+                pui_installer_path=payload.get("pui_installer_path") or latest["pui_installer_path"],
+                camera_libs_zip=payload.get("camera_libs_zip") or latest["camera_libs_zip"],
+                camera_apk_path=payload.get("camera_apk_path") if "camera_apk_path" in payload else latest["camera_apk_path"],
             )
             self._job = job
             t = threading.Thread(target=job.run, name=f"build-{job.job_id}", daemon=True)
@@ -404,17 +423,19 @@ class PortBuilderHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/inspect":
+            latest = resolve_latest_defaults()
             res = inspect_inputs(
                 stock_path=body.get("stock_path") or "",
-                donor_path=body.get("donor_path") or DEFAULT_DONOR_PATH,
+                donor_path=body.get("donor_path") or latest["donor_path"],
                 work_dir=body.get("work_dir") or DEFAULT_WORK_DIR,
-                base_port_path=body.get("base_port_path") or DEFAULT_BASE_PORT_PATH,
-                kernel_path=body.get("kernel_path") or DEFAULT_KERNEL_PATH,
-                recovery_path=body.get("recovery_path") or DEFAULT_RECOVERY_PATH,
-                colorlab_path=body.get("colorlab_path") or DEFAULT_COLORLAB_PATH,
-                pui_installer_path=body.get("pui_installer_path") or DEFAULT_PUI_INSTALLER_PATH,
-                camera_libs_zip=body.get("camera_libs_zip") or DEFAULT_CAMERA_LIBS_ZIP,
-                camera_apk_path=body.get("camera_apk_path") if "camera_apk_path" in body else DEFAULT_CAMERA_APK_PATH,
+                base_port_path=body.get("base_port_path") or latest["base_port_path"],
+                kernel_path=body.get("kernel_path") or latest["kernel_path"],
+                recovery_path=body.get("recovery_path") or latest["recovery_path"],
+                colorlab_path=body.get("colorlab_path") or latest["colorlab_path"],
+                pui_installer_path=body.get("pui_installer_path") or latest["pui_installer_path"],
+                camera_libs_zip=body.get("camera_libs_zip") or latest["camera_libs_zip"],
+                camera_apk_path=body.get("camera_apk_path") if "camera_apk_path" in body else latest["camera_apk_path"],
+                options=body.get("options"),
             )
             self._send_json(res)
         elif path == "/api/build":
