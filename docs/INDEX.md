@@ -9,6 +9,7 @@
 ## 2. بورت 17.0.2.302 (OnePlus 16)
 - `OP16_1702_PORT_NOTES.md` — كل المشاكل والحلول
 - `DIAGNOSTIC_AND_FIXES_1702.md` — توثيق مشاكل اللوج الحي وحلولها ونتائج الفحص بعد التفليش (قبل وبعد)
+- `FULL_HARDWARE_AUDIT_1702.md` — تقرير الفحص الشامل (الشاشة، `zygote_next`، الصوت، المايكات، الفايبريشن، الواي فاي، البلوتوث، السنسورات، النظام، وتحديثات `Port Builder`)
 - `PIPA_PORT_ADOPTIONS.md` — الإضافات والتحسينات والأدوات المنقولة من `pipa-cos17-port` + تحديثات أداة البناء `v2/port_builder_app` وبناء 17.0.2
 - `CAMERA_1702_FULL_GUIDE.md` / `CAMERA_1702.md` — الكاميرا الجديدة + 7 مكتبات + Starry Mode
 - سكربتات البناء: `../scripts/port_1702/` (`build_1702_system.py`, `build_1702_trees.py`, `package_1702.py`)
@@ -27,7 +28,7 @@
 | boot/vendor_boot/dtbo/vbmeta | `AUDIT_BOOT_DTBO_VBMETA.md` |
 
 ## 4. مواضيع تقنية
-- شاشة/ألوان: `DISPLAY_AUDIT.md`, `DISPLAY_COLOR.md`, `COLOR_MODE_303_FIX.md`, `FINGERPRINT_HBM_FIX.md`
+- شاشة/ألوان: `DISPLAY_AUDIT.md`, `DISPLAY_COLOR.md`, `COLOR_MODE_303_FIX.md`, `FINGERPRINT_HBM_FIX.md`, `TRUE_TONE_EYE_COMFORT_VRR_1702.md`
 - شحن: `CHARGING_AUDIT.md`, `CHARGE_LIMIT.md`
 - شبكات/منطقة: `REGION.md`, `EGYPT_CARRIERS.md`
 - صوت/بلوتوث: `LE_AUDIO_LHDC.md`

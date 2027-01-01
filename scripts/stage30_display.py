@@ -63,6 +63,8 @@ DEFAULT_TREE = ROM / "v2/30_tree"
 DEFAULT_GT2 = ROM / "work/unpacked/gt2"
 
 DISPLAY_PREFIXES = ("display_", "multimedia_display_", "multimedia_app_")
+# COS17 display configs kept in my_product/vendor/etc even though GT2 A15 stock lacked them
+KEEP_EXTRA = ("multimedia_display_visual_comfort_curve.xml",)
 # donor-only files outside the prefixes that still carry OP16 panel tuning
 PRUNE_EXTRA = ("dynamic_brightness_range_config.xml",)
 
@@ -159,19 +161,19 @@ VRR_REQUIRED: dict[str, tuple[str, object]] = {
     "histogram_enable": ("touch_idle", True),
     "hist_data_enable": ("touch_idle", False),
     "hist_sampler_interval": ("touch_idle", 2000),
-    "hw_nit_lower_limit_dark": ("touch_idle", [12, 2000]),
+    "hw_nit_lower_limit_dark": ("touch_idle", [30, 2000]),
     "hist_low_gray_ratio_dark": ("touch_idle", [1]),
     "hist_max_gray_ratio_dark": ("touch_idle", [1]),
     "hist_calc_low_bit_dark": ("touch_idle", [0]),
     "hist_calc_high_bit_dark": ("touch_idle", [0]),
-    "hw_nit_limit_pwm": ("touch_idle", 12),
+    "hw_nit_limit_pwm": ("touch_idle", 30),
     "partial_refresh_ratios": ("vrr_info_record", ["30", "50", "70", "90", "99", "100"]),
     "game_dynamic_te_enable": ("", True),
 }
 VRR_RANGE_KEYS = {"sf_framerate_ranges", "frtc_framerate_ranges"}
 SA_STRATEGY = [
     {"fps": 120, "list": ["30:120", "200:10", "300:5", "800:1"]},
-    {"fps": 60, "list": ["30:30", "200:10", "300:5", "800:1"]},
+    {"fps": 60, "list": ["30:60", "200:10", "300:5", "800:1"]},
 ]
 RATE_RE = re.compile(r'((?:default)?rateId=")([0-9]+(?:-[0-9]+)*)(")')
 STRATEGY_RE = re.compile(r"^(\d+):(\d+)$")
@@ -261,7 +263,7 @@ def drop_feature(text: str, key: str) -> tuple[str, int]:
 def prune_display_files(tree: Path, gt2: Path, dry: bool = False) -> list[str]:
     src = gt2 / "my_product/vendor/etc"
     keep = {p.name for p in src.iterdir()
-            if p.is_file() and p.name.startswith(DISPLAY_PREFIXES)}
+            if p.is_file() and p.name.startswith(DISPLAY_PREFIXES)} | set(KEEP_EXTRA)
     dst = tree / "my_product/vendor/etc"
     removed = []
     if not dst.is_dir():
@@ -422,6 +424,11 @@ def verify_tree(tree: Path, gt2: Path) -> None:
     for rel, src_rel in restore_pairs(gt2):
         if rel == "my_product/vendor/etc/display_brightness_config_samsung1024.xml":
             continue  # range attrs patched below; level rows compared separately
+        if rel == "my_product/vendor/etc/display_apollo_list.xml":
+            # stage97 deliberately patches PCC coefficients (Direct Backlight);
+            # stage97 --check owns this file's correctness from here on.
+            if (ROM / "v2/50_patches/display_apollo_list.xml.pre97").is_file():
+                continue
         if (tree / rel).read_bytes() != (gt2 / src_rel).read_bytes():
             raise SystemExit(f"verify failed: {rel} != GT2 stock")
     _sam_rel = "my_product/vendor/etc/display_brightness_config_samsung1024.xml"
@@ -493,7 +500,7 @@ def verify_tree(tree: Path, gt2: Path) -> None:
 
     dst_etc = tree / "my_product/vendor/etc"
     keep = {p.name for p in (gt2 / "my_product/vendor/etc").iterdir()
-            if p.is_file() and p.name.startswith(DISPLAY_PREFIXES)}
+            if p.is_file() and p.name.startswith(DISPLAY_PREFIXES)} | set(KEEP_EXTRA)
     stale = [f.name for f in dst_etc.iterdir()
              if f.is_file() and ((f.name.startswith(DISPLAY_PREFIXES) and f.name not in keep)
                                  or f.name in PRUNE_EXTRA)]

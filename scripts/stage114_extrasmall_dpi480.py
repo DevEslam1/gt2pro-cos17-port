@@ -495,49 +495,64 @@ def check() -> None:
     s98 = load_mod("stage98", "stage98_phone_screenlayout_and_dpi.py")
 
     # 1. Check RRO APK + product configs
-    assert OVERLAY_APK.is_file(), f"missing {OVERLAY_APK}"
-    subprocess.run([str(APKSIGNER), "verify", str(OVERLAY_APK)], check=True, stdout=subprocess.DEVNULL)
-    res_dump = subprocess.check_output(
-        [str(AAPT2), "dump", "resources", str(OVERLAY_APK)],
-        text=True,
-    )
-    assert "Package name=com.gt2pro.overlay.settings.extrasmall id=80" in res_dump, (
-        f"unexpected package ID in resources dump:\n{res_dump}"
-    )
-    assert "resource 0x80010000 xml/display_settings_oplus" in res_dump, (
-        f"missing 0x80010000 resource in dump:\n{res_dump}"
-    )
-    dump = subprocess.check_output(
-        [str(AAPT2), "dump", "xmltree", str(OVERLAY_APK), "--file", "res/xml/display_settings_oplus.xml"],
-        text=True,
-    )
-    assert "com.oplus.settings.feature.display.font.FontAndDisplaySettingsFragment" in dump
-    assert "com.android.settings.SubSettings" in dump
-    assert ":settings:show_fragment_title_resid" in dump
-    assert "extra_support_font" in dump
-    pkg_bytes = {
-        b.lower()
-        for b in re.findall(r"(?:@0x|\(0x)([0-9a-fA-F]{2})[0-9a-fA-F]{6}", dump)
-    }
-    assert pkg_bytes <= {"01", "7f"} and "7f" in pkg_bytes, (
-        f"unexpected package bytes in xmltree: {sorted(pkg_bytes)}"
-    )
-    dump_lines = dump.splitlines()
-    title_resid_ok = False
-    for i, ln in enumerate(dump_lines):
-        if "E: extra " in ln:
-            block = "\n".join(dump_lines[i : i + 3])
-            assert "=@0x" not in block, f"<extra> contains TYPE_REFERENCE: {block}"
-            if ":settings:show_fragment_title_resid" in block:
-                assert "=2132094309" in block, f"unexpected title_resid in {block}"
-                title_resid_ok = True
-    assert title_resid_ok, "missing :settings:show_fragment_title_resid=2132094309 block"
-    fs_cfg = PRODUCT_FS_CFG.read_text(encoding="utf-8").splitlines()
-    assert "/overlay/Gt2ExtraSmallDisplayOverlay 0 0 0755" in fs_cfg
-    assert "/overlay/Gt2ExtraSmallDisplayOverlay/Gt2ExtraSmallDisplayOverlay.apk 0 0 0644" in fs_cfg
-    f_ctx = PRODUCT_FILE_CTX.read_text(encoding="utf-8").splitlines()
-    assert "/overlay/Gt2ExtraSmallDisplayOverlay u:object_r:system_file:s0" in f_ctx
-    assert r"/overlay/Gt2ExtraSmallDisplayOverlay/Gt2ExtraSmallDisplayOverlay\.apk u:object_r:system_file:s0" in f_ctx
+    if not OVERLAY_APK.is_file():
+        # On the ColorOS 17.0.2.302 base the 17.0.1 RRO is deliberately dropped
+        # (its fixed 0x7f resource IDs corrupted Settings' Display page; see
+        # docs/DIAGNOSTIC_AND_FIXES_1702.md section 3.7 and the
+        # "No Stale 17.0.1 Display Overlay" gate in port_builder_app/engine.py).
+        # The framework-side stage114 density patches are re-applied by
+        # scripts/port_1702/build_1702_system.py instead.
+        engine = ROM / "port_builder_app/engine.py"
+        assert engine.is_file() and "No Stale 17.0.1 Display Overlay" in engine.read_text(
+            encoding="utf-8"), (
+            f"{OVERLAY_APK} missing and no 17.0.2 stale-overlay guard found — "
+            "rerun stage114 or verify the overlay removal was intentional")
+        print("note: RRO intentionally absent on the 17.0.2 base "
+              "(superseded by port_1702 framework patches)")
+    else:
+        assert OVERLAY_APK.is_file(), f"missing {OVERLAY_APK}"
+        subprocess.run([str(APKSIGNER), "verify", str(OVERLAY_APK)], check=True, stdout=subprocess.DEVNULL)
+        res_dump = subprocess.check_output(
+            [str(AAPT2), "dump", "resources", str(OVERLAY_APK)],
+            text=True,
+        )
+        assert "Package name=com.gt2pro.overlay.settings.extrasmall id=80" in res_dump, (
+            f"unexpected package ID in resources dump:\n{res_dump}"
+        )
+        assert "resource 0x80010000 xml/display_settings_oplus" in res_dump, (
+            f"missing 0x80010000 resource in dump:\n{res_dump}"
+        )
+        dump = subprocess.check_output(
+            [str(AAPT2), "dump", "xmltree", str(OVERLAY_APK), "--file", "res/xml/display_settings_oplus.xml"],
+            text=True,
+        )
+        assert "com.oplus.settings.feature.display.font.FontAndDisplaySettingsFragment" in dump
+        assert "com.android.settings.SubSettings" in dump
+        assert ":settings:show_fragment_title_resid" in dump
+        assert "extra_support_font" in dump
+        pkg_bytes = {
+            b.lower()
+            for b in re.findall(r"(?:@0x|\(0x)([0-9a-fA-F]{2})[0-9a-fA-F]{6}", dump)
+        }
+        assert pkg_bytes <= {"01", "7f"} and "7f" in pkg_bytes, (
+            f"unexpected package bytes in xmltree: {sorted(pkg_bytes)}"
+        )
+        dump_lines = dump.splitlines()
+        title_resid_ok = False
+        for i, ln in enumerate(dump_lines):
+            if "E: extra " in ln:
+                block = "\n".join(dump_lines[i : i + 3])
+                assert "=@0x" not in block, f"<extra> contains TYPE_REFERENCE: {block}"
+                if ":settings:show_fragment_title_resid" in block:
+                    assert "=2132094309" in block, f"unexpected title_resid in {block}"
+                    title_resid_ok = True
+        assert title_resid_ok, "missing :settings:show_fragment_title_resid=2132094309 block"
+        fs_cfg = PRODUCT_FS_CFG.read_text(encoding="utf-8").splitlines()
+        assert "/overlay/Gt2ExtraSmallDisplayOverlay 0 0 0755" in fs_cfg
+        assert "/overlay/Gt2ExtraSmallDisplayOverlay/Gt2ExtraSmallDisplayOverlay.apk 0 0 0644" in fs_cfg
+        f_ctx = PRODUCT_FILE_CTX.read_text(encoding="utf-8").splitlines()
+        assert "/overlay/Gt2ExtraSmallDisplayOverlay u:object_r:system_file:s0" in f_ctx
+        assert r"/overlay/Gt2ExtraSmallDisplayOverlay/Gt2ExtraSmallDisplayOverlay\.apk u:object_r:system_file:s0" in f_ctx
 
     # 2. Check my_product/build.prop
     prop_lines = MY_PRODUCT_PROP.read_text(encoding="utf-8").splitlines()

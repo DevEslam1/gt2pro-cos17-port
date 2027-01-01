@@ -289,9 +289,26 @@ def main() -> None:
             ps_mod.patch_framework_jar(fw_jar)
             (fw / "framework.jar.fsv_meta").write_bytes(s31.build_meta(fw_jar.read_bytes()))
 
+        # 4. Patch subsystem-framework.jar (silence infinite ISubsysRadio waitForService retry spam)
+        sf_jar = fw / "subsystem-framework.jar"
+        if sf_jar.is_file():
+            with zipfile.ZipFile(sf_jar, "r") as zf:
+                sf_d1 = patch_method_head(
+                    s92.Dex, zf.read("classes.dex"),
+                    "Lcom/oplus/internal/ClientMessengerHelper$1;",
+                    "run", (0x000E, 0x0000), "subsys_radio_nospam",
+                    expect_first_opcode=0x54, expect_head_units=2,
+                )
+            sf_d1 = s92.refresh_dex(sf_d1); assert s92.dex_valid(sf_d1)
+            patched_sf = td / "subsystem-framework_patched.jar"
+            write_zip_with_replacements(sf_jar, patched_sf, {"classes.dex": sf_d1})
+            shutil.copyfile(patched_sf, sf_jar)
+            if (fw / "subsystem-framework.jar.fsv_meta").is_file():
+                (fw / "subsystem-framework.jar.fsv_meta").write_bytes(s31.build_meta(sf_jar.read_bytes()))
+
         for arch_oat in (fw / "oat/arm64", fw / "oat/arm"):
             if arch_oat.is_dir():
-                for pat in ("services.*", "oplus-services.*", "framework.*"):
+                for pat in ("services.*", "oplus-services.*", "framework.*", "subsystem-framework.*"):
                     for f in list(arch_oat.glob(pat)):
                         f.unlink()
 

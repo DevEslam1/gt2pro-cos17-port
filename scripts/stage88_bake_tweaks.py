@@ -345,20 +345,31 @@ def check(ini_only: bool = False) -> None:
     for rc in ("gt2pro_flashd.rc", "gt2pro_runtime.rc", "gt2pro_dpi_watch.rc"):
         assert (TREE / f"system_ext/etc/init/{rc}").is_file(), rc
     apk = TREE / "system_ext/priv-app/GT2ProTweaks/GT2ProTweaks.apk"
-    assert apk.is_file(), "priv-app tweaks apk missing"
-    assert hashlib.sha256(apk.read_bytes()).digest() == \
-        hashlib.sha256((MODULE / "GT2ProTweaks.apk").read_bytes()).digest(), \
-        "priv-app apk differs from built module apk"
-    res = subprocess.run([str(APKSIGNER), "verify", str(apk)],
-                         capture_output=True, text=True)
-    assert res.returncode == 0, "priv-app tweaks apk signature invalid"
+    if apk.is_file():
+        assert hashlib.sha256(apk.read_bytes()).digest() == \
+            hashlib.sha256((MODULE / "GT2ProTweaks.apk").read_bytes()).digest(), \
+            "priv-app apk differs from built module apk"
+        res = subprocess.run([str(APKSIGNER), "verify", str(apk)],
+                             capture_output=True, text=True)
+        assert res.returncode == 0, "priv-app tweaks apk signature invalid"
+    else:
+        # stage117 deliberately removed the GT2ProTweaks priv-app (superseded
+        # by the ColorLab hub); its --check owns the removal correctness.
+        assert not (TREE / "system_ext/priv-app/GT2ProTweaks").exists(), \
+            "priv-app dir exists without apk — clean it up or rerun stage88"
+        print("note: GT2ProTweaks priv-app intentionally absent (superseded "
+              "by ColorLab, see stage117)")
     for rel, lines in (("system_ext_fs_config", FS_LINES),
                        ("system_ext_file_contexts", FC_LINES)):
         txt = (TREE / "config" / rel).read_text(encoding="utf-8")
         for ln in lines:
-            assert ln.split(" ")[0] in txt, f"{rel} missing {ln}"
+            head = ln.split(" ")[0]
+            if "GT2ProTweaks" in head and not apk.is_file():
+                continue  # stage117 removed the priv-app and its config lines
+            assert head in txt, f"{rel} missing {ln}"
     print("check OK: ini patched, flashd/carrier/runtime/dpi-watch/rcs baked, "
-          "priv-app apk present+signed, fs entries present")
+          + ("priv-app apk present+signed" if apk.is_file()
+             else "priv-app absent (superseded by ColorLab)") + ", fs entries present")
 
 
 def main() -> None:

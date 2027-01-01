@@ -1,0 +1,26 @@
+# Permanently disable Android 17 zygote_next on SM8450 kernel 5.10
+# Prevents Aconfig/system_server from re-enabling persist.zygote.zygote_next.start_on_boot
+# and avoids EBADF / Chrome GPU channel timeout / procStart stalls.
+
+on early-init
+    setprop persist.zygote.zygote_next.start_on_boot false
+    setprop zygote.zygote_next.server_ready false
+
+on post-fs-data
+    setprop persist.zygote.zygote_next.start_on_boot false
+    setprop zygote.zygote_next.server_ready false
+
+on boot
+    setprop persist.zygote.zygote_next.start_on_boot false
+    stop zygote_next
+    setprop zygote.zygote_next.server_ready false
+
+on property:persist.zygote.zygote_next.start_on_boot=true
+    setprop persist.zygote.zygote_next.start_on_boot false
+    stop zygote_next
+    setprop zygote.zygote_next.server_ready false
+
+on property:init.svc.zygote_next=running
+    stop zygote_next
+    setprop persist.zygote.zygote_next.start_on_boot false
+    setprop zygote.zygote_next.server_ready false

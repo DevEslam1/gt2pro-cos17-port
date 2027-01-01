@@ -87,6 +87,17 @@ def main() -> None:
     vintf_g = gt2 / "vendor/etc/vintf/manifest"
     vintf_p = tree / "vendor/etc/vintf/manifest"
     for f in vintf_g.iterdir():
+        if f.name == "vendor.qti.hardware.vibrator.service.xml":
+            # stage103 replaces the GT2 qti vibrator with the donor AIDL
+            # vibrator (odm/bin/hw/vendor.oplus.hardware.vibrator-service +
+            # odm/etc/init/vibrator-default.rc + odm vintf manifest);
+            # the qti manifest is intentionally absent.
+            aidl_vibrator = ROM / "v2/30_tree/odm/bin/hw/vendor.oplus.hardware.vibrator-service"
+            if not aidl_vibrator.is_file():
+                raise SystemExit(
+                    "vintf: qti vibrator manifest gone but stage103 AIDL "
+                    "vibrator service missing — rerun stage103")
+            continue
         assert (vintf_p / f.name).is_file() and sha256(vintf_p / f.name) == sha256(f), \
             f"vintf manifest drift: {f.name}"
 

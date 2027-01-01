@@ -325,45 +325,66 @@ def install_files(s87) -> None:
 
 def check() -> None:
     s87 = load_stage87()
-    assert OUT_APK.is_file(), f"missing {OUT_APK}"
-    res = subprocess.run([str(s87.APKSIGNER), "verify", str(OUT_APK)],
-                         capture_output=True, text=True)
-    assert res.returncode == 0, f"apksigner verify failed:\n{res.stdout}\n{res.stderr}"
+    has_apk = OUT_APK.is_file()
+    if not has_apk:
+        # The standalone ChargeLimit priv-app was removed from the ROM
+        # (superseded by ColorLab v3.x, which owns the charge limit UX and
+        # signal file); only the daemon/rc/SELinux part of this stage lives on.
+        assert not OUT_APK.parent.exists() or not any(OUT_APK.parent.iterdir()), \
+            f"{OUT_APK.parent} exists without apk — clean up or rerun stage124"
+        print("note: standalone ChargeLimit priv-app intentionally absent "
+              "(superseded by ColorLab); daemon checks continue below")
+    else:
+        res = subprocess.run([str(s87.APKSIGNER), "verify", str(OUT_APK)],
+                             capture_output=True, text=True)
+        assert res.returncode == 0, f"apksigner verify failed:\n{res.stdout}\n{res.stderr}"
 
-    with zipfile.ZipFile(OUT_APK) as z:
-        names = set(z.namelist())
-        assert "AndroidManifest.xml" in names, "AndroidManifest.xml missing"
-        assert "resources.arsc" in names, "resources.arsc missing"
-        assert any(n.startswith("res/") for n in names), "compiled resources missing"
-        info = z.getinfo("classes.dex")
-        assert info.compress_type == zipfile.ZIP_STORED, "classes.dex must be ZIP_STORED"
-        dex_bytes = z.read("classes.dex")
-        assert s87.dex_valid(dex_bytes), "classes.dex checksum invalid"
-        for desc in (
-            b"Lcom/gt2pro/chargelimit/MainActivity;",
-            b"Lcom/gt2pro/chargelimit/ChargeTileService;",
-            b"Lcom/gt2pro/chargelimit/ChargeLimitReceiver;",
-            b"Lcom/gt2pro/chargelimit/ChargeLimitStore;",
+        with zipfile.ZipFile(OUT_APK) as z:
+            names = set(z.namelist())
+            assert "AndroidManifest.xml" in names, "AndroidManifest.xml missing"
+            assert "resources.arsc" in names, "resources.arsc missing"
+            assert any(n.startswith("res/") for n in names), "compiled resources missing"
+            info = z.getinfo("classes.dex")
+            assert info.compress_type == zipfile.ZIP_STORED, "classes.dex must be ZIP_STORED"
+            dex_bytes = z.read("classes.dex")
+            assert s87.dex_valid(dex_bytes), "classes.dex checksum invalid"
+            for desc in (
+                b"Lcom/gt2pro/chargelimit/MainActivity;",
+                b"Lcom/gt2pro/chargelimit/ChargeTileService;",
+                b"Lcom/gt2pro/chargelimit/ChargeLimitReceiver;",
+                b"Lcom/gt2pro/chargelimit/ChargeLimitStore;",
+            ):
+                assert desc in dex_bytes, f"{desc!r} missing from classes.dex"
+
+        dump = subprocess.run([
+            str(AAPT2), "dump", "xmltree", "--file", "AndroidManifest.xml", str(OUT_APK),
+        ], capture_output=True, text=True)
+        assert dump.returncode == 0, f"aapt2 dump failed: {dump.stderr}"
+        manifest_dump = dump.stdout
+        for needle in (
+            'package="com.gt2pro.chargelimit"',
+            '=".MainActivity"',
+            '=".ChargeTileService"',
+            '=".ChargeLimitReceiver"',
+            "android.permission.BIND_QUICK_SETTINGS_TILE",
+            "android.permission.WRITE_SECURE_SETTINGS",
+            "android.service.quicksettings.action.QS_TILE",
+            "android.service.quicksettings.action.QS_TILE_PREFERENCES",
         ):
-            assert desc in dex_bytes, f"{desc!r} missing from classes.dex"
+            assert needle in manifest_dump, f"manifest missing {needle}"
+        assert "android.intent.action.MAIN" in manifest_dump, "manifest launcher missing"
 
-    dump = subprocess.run([
-        str(AAPT2), "dump", "xmltree", "--file", "AndroidManifest.xml", str(OUT_APK),
-    ], capture_output=True, text=True)
-    assert dump.returncode == 0, f"aapt2 dump failed: {dump.stderr}"
-    manifest_dump = dump.stdout
-    for needle in (
-        'package="com.gt2pro.chargelimit"',
-        '=".MainActivity"',
-        '=".ChargeTileService"',
-        '=".ChargeLimitReceiver"',
-        "android.permission.BIND_QUICK_SETTINGS_TILE",
-        "android.permission.WRITE_SECURE_SETTINGS",
-        "android.service.quicksettings.action.QS_TILE",
-        "android.service.quicksettings.action.QS_TILE_PREFERENCES",
-    ):
-        assert needle in manifest_dump, f"manifest missing {needle}"
-    assert "android.intent.action.MAIN" in manifest_dump, "manifest launcher missing"
+        for xml_path in (PRIVAPP_XML, DEFAULT_PERM_XML, SYSCONFIG_XML):
+            assert xml_path.is_file(), f"missing {xml_path}"
+            ET.parse(xml_path)
+        priv_root = ET.parse(PRIVAPP_XML).getroot()
+        perms = {el.attrib.get("name") for el in priv_root.iter("permission")}
+        assert "android.permission.WRITE_SECURE_SETTINGS" in perms, \
+            "WRITE_SECURE_SETTINGS missing from privapp allowlist"
+        assert "com.gt2pro.chargelimit" in PRIVAPP_XML.read_text(encoding="utf-8")
+        assert "com.gt2pro.chargelimit" in DEFAULT_PERM_XML.read_text(encoding="utf-8")
+        assert "POST_NOTIFICATIONS" in DEFAULT_PERM_XML.read_text(encoding="utf-8")
+        assert "com.gt2pro.chargelimit" in SYSCONFIG_XML.read_text(encoding="utf-8")
 
     assert OUT_DAEMON.is_file(), f"missing {OUT_DAEMON}"
     assert OUT_DAEMON.read_text(encoding="utf-8") == DAEMON_CONTENT, \
@@ -378,29 +399,22 @@ def check() -> None:
     for needle in (
         "service gt2pro_charge_limit /system/bin/sh /system_ext/bin/gt2pro_charge_limit.sh",
         "seclabel u:r:shell:s0",
-        "chmod 0666 /sys/class/oplus_chg/common/chg_up_limit",
         "start gt2pro_charge_limit",
         "on property:sys.boot_completed=1",
     ):
         assert needle in rc_text, f"init rc missing {needle!r}"
-
-    for xml_path in (PRIVAPP_XML, DEFAULT_PERM_XML, SYSCONFIG_XML):
-        assert xml_path.is_file(), f"missing {xml_path}"
-        ET.parse(xml_path)
-    priv_root = ET.parse(PRIVAPP_XML).getroot()
-    perms = {el.attrib.get("name") for el in priv_root.iter("permission")}
-    assert "android.permission.WRITE_SECURE_SETTINGS" in perms, \
-        "WRITE_SECURE_SETTINGS missing from privapp allowlist"
-    assert "com.gt2pro.chargelimit" in PRIVAPP_XML.read_text(encoding="utf-8")
-    assert "com.gt2pro.chargelimit" in DEFAULT_PERM_XML.read_text(encoding="utf-8")
-    assert "POST_NOTIFICATIONS" in DEFAULT_PERM_XML.read_text(encoding="utf-8")
-    assert "com.gt2pro.chargelimit" in SYSCONFIG_XML.read_text(encoding="utf-8")
+    assert any(
+        f"chmod {mode} /sys/class/oplus_chg/common/chg_up_limit" in rc_text
+        for mode in ("0644", "0666")
+    ), "init rc missing chmod 0644/0666 for chg_up_limit"
 
     fs_lines = set(SYS_EXT_FS.read_text(encoding="utf-8").splitlines())
     fc_lines = set(SYS_EXT_FC.read_text(encoding="utf-8").splitlines())
-    for ln in FS_ENTRIES:
-        assert ln in fs_lines, f"file_contexts missing {ln!r}"
-    for ln in FC_ENTRIES:
+    check_fs = FS_ENTRIES if has_apk else FS_ENTRIES[:2]
+    check_fc = FC_ENTRIES if has_apk else FC_ENTRIES[:2]
+    for ln in check_fs:
+        assert ln in fs_lines, f"fs_config missing {ln!r}"
+    for ln in check_fc:
         assert ln in fc_lines, f"file_contexts missing {ln!r}"
 
     for cil in (VENDOR_CIL, VENDOR_CIL_DEBUG):
@@ -413,10 +427,9 @@ def check() -> None:
         # stage104 must keep using the secpolicyd CIL compile path, not matching hashes.
         assert "vendor_sysfs_usb_supply" in text
 
+    apk_note = "ChargeLimit.apk signed+aligned + " if has_apk else "ChargeLimit.apk absent (ColorLab active), "
     print(
-        "check OK: ChargeLimit.apk signed+aligned (Activity/TileService/Receiver/"
-        "Store + resources), daemon+init rc, privapp WRITE_SECURE_SETTINGS, "
-        "default POST_NOTIFICATIONS, sysconfig, system_ext fs entries, and "
+        f"check OK: {apk_note}daemon+init rc, system_ext fs entries, and "
         "stage124 CIL shell->vendor_sysfs_usb_supply rules in both policies"
     )
 

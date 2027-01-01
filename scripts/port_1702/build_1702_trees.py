@@ -314,10 +314,10 @@ def _append_sepolicy_dontaudit(tree_root: Path) -> None:
     if not se_dir.is_dir():
         return
     map_bytes = map_p.read_bytes() if map_p.is_file() else b""
-    block = (
-        "\n; GT2 Pro port: silence harmless recurring SELinux denials in dmesg\n"
-        "(dontaudit system_server vendor_tcmd (unix_stream_socket (connectto)))\n"
-        "(dontaudit crash_dump init (process (ptrace)))\n"
+    rules = (
+        "(dontaudit system_server vendor_tcmd (unix_stream_socket (connectto)))",
+        "(dontaudit crash_dump init (process (ptrace)))",
+        "(dontaudit vendor_hal_perf_default priv_app (dir (search getattr open read)))",
     )
     for cil_name, sha_name in (
         ("system_ext_sepolicy.cil", "system_ext_sepolicy_and_mapping.sha256"),
@@ -327,8 +327,10 @@ def _append_sepolicy_dontaudit(tree_root: Path) -> None:
         if not cil_p.is_file():
             continue
         txt = cil_p.read_text(encoding="utf-8", errors="replace")
-        if "(dontaudit system_server vendor_tcmd" not in txt:
-            cil_p.write_text(txt.rstrip("\n") + "\n" + block, encoding="utf-8")
+        missing = [r for r in rules if r not in txt]
+        if missing:
+            hdr = "" if "; GT2 Pro port: silence harmless recurring SELinux denials" in txt else "\n; GT2 Pro port: silence harmless recurring SELinux denials in dmesg"
+            cil_p.write_text(txt.rstrip("\n") + hdr + "\n" + "\n".join(missing) + "\n", encoding="utf-8")
         if map_bytes:
             h = hashlib.sha256(cil_p.read_bytes() + map_bytes).hexdigest()
             (se_dir / sha_name).write_text(h + "\n", encoding="utf-8")

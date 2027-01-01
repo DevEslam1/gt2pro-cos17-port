@@ -290,43 +290,58 @@ def install_files(s87) -> None:
 
 def check() -> None:
     s87 = load_stage87()
-    assert OUT_APK.is_file(), f"missing {OUT_APK}"
-    res = subprocess.run([str(s87.APKSIGNER), "verify", str(OUT_APK)],
-                         capture_output=True, text=True)
-    assert res.returncode == 0, f"apksigner verify failed:\n{res.stdout}\n{res.stderr}"
+    has_apk = OUT_APK.is_file()
+    if not has_apk:
+        # Standalone DisplayColor priv-app was superseded by ColorLab and removed.
+        assert not OUT_APK.parent.exists() or not any(OUT_APK.parent.iterdir()), \
+            f"{OUT_APK.parent} exists without apk — clean up or rerun stage125"
+        print("note: standalone DisplayColor priv-app intentionally absent "
+              "(superseded by ColorLab); daemon checks continue below")
+    else:
+        res = subprocess.run([str(s87.APKSIGNER), "verify", str(OUT_APK)],
+                             capture_output=True, text=True)
+        assert res.returncode == 0, f"apksigner verify failed:\n{res.stdout}\n{res.stderr}"
 
-    with zipfile.ZipFile(OUT_APK) as z:
-        names = set(z.namelist())
-        assert "AndroidManifest.xml" in names, "AndroidManifest.xml missing"
-        assert "resources.arsc" in names, "resources.arsc missing"
-        assert any(n.startswith("res/") for n in names), "compiled resources missing"
-        info = z.getinfo("classes.dex")
-        assert info.compress_type == zipfile.ZIP_STORED, "classes.dex must be ZIP_STORED"
-        dex_bytes = z.read("classes.dex")
-        assert s87.dex_valid(dex_bytes), "classes.dex checksum invalid"
-        for desc in (
-            b"Lcom/gt2pro/displaycolor/MainActivity;",
-            b"Lcom/gt2pro/displaycolor/DisplayColorStore;",
-            b"Lcom/gt2pro/displaycolor/ColorMatrix;",
+        with zipfile.ZipFile(OUT_APK) as z:
+            names = set(z.namelist())
+            assert "AndroidManifest.xml" in names, "AndroidManifest.xml missing"
+            assert "resources.arsc" in names, "resources.arsc missing"
+            assert any(n.startswith("res/") for n in names), "compiled resources missing"
+            info = z.getinfo("classes.dex")
+            assert info.compress_type == zipfile.ZIP_STORED, "classes.dex must be ZIP_STORED"
+            dex_bytes = z.read("classes.dex")
+            assert s87.dex_valid(dex_bytes), "classes.dex checksum invalid"
+            for desc in (
+                b"Lcom/gt2pro/displaycolor/MainActivity;",
+                b"Lcom/gt2pro/displaycolor/DisplayColorStore;",
+                b"Lcom/gt2pro/displaycolor/ColorMatrix;",
+            ):
+                assert desc in dex_bytes, f"{desc!r} missing from classes.dex"
+            for key in (b"gt2pro_color_enabled", b"gt2pro_color_matrix",
+                        b"gt2pro_color_red", b"gt2pro_color_saturation",
+                        b"gt2pro_color_gamma", b"gt2pro_color_temp"):
+                assert key in dex_bytes, f"{key!r} missing from classes.dex"
+
+        dump = subprocess.run([
+            str(AAPT2), "dump", "xmltree", "--file", "AndroidManifest.xml", str(OUT_APK),
+        ], capture_output=True, text=True)
+        assert dump.returncode == 0, f"aapt2 dump failed: {dump.stderr}"
+        manifest_dump = dump.stdout
+        for needle in (
+            'package="com.gt2pro.displaycolor"',
+            '=".MainActivity"',
+            "android.permission.WRITE_SECURE_SETTINGS",
         ):
-            assert desc in dex_bytes, f"{desc!r} missing from classes.dex"
-        for key in (b"gt2pro_color_enabled", b"gt2pro_color_matrix",
-                    b"gt2pro_color_red", b"gt2pro_color_saturation",
-                    b"gt2pro_color_gamma", b"gt2pro_color_temp"):
-            assert key in dex_bytes, f"{key!r} missing from classes.dex"
+            assert needle in manifest_dump, f"manifest missing {needle}"
+        assert "android.intent.action.MAIN" in manifest_dump, "manifest launcher missing"
 
-    dump = subprocess.run([
-        str(AAPT2), "dump", "xmltree", "--file", "AndroidManifest.xml", str(OUT_APK),
-    ], capture_output=True, text=True)
-    assert dump.returncode == 0, f"aapt2 dump failed: {dump.stderr}"
-    manifest_dump = dump.stdout
-    for needle in (
-        'package="com.gt2pro.displaycolor"',
-        '=".MainActivity"',
-        "android.permission.WRITE_SECURE_SETTINGS",
-    ):
-        assert needle in manifest_dump, f"manifest missing {needle}"
-    assert "android.intent.action.MAIN" in manifest_dump, "manifest launcher missing"
+        assert PRIVAPP_XML.is_file(), f"missing {PRIVAPP_XML}"
+        ET.parse(PRIVAPP_XML)
+        priv_root = ET.parse(PRIVAPP_XML).getroot()
+        perms = {el.attrib.get("name") for el in priv_root.iter("permission")}
+        assert "android.permission.WRITE_SECURE_SETTINGS" in perms, \
+            "WRITE_SECURE_SETTINGS missing from privapp allowlist"
+        assert "com.gt2pro.displaycolor" in PRIVAPP_XML.read_text(encoding="utf-8")
 
     assert OUT_DAEMON.is_file(), f"missing {OUT_DAEMON}"
     assert OUT_DAEMON.read_text(encoding="utf-8") == DAEMON_CONTENT, \
@@ -353,19 +368,13 @@ def check() -> None:
     ):
         assert needle in rc_text, f"init rc missing {needle!r}"
 
-    assert PRIVAPP_XML.is_file(), f"missing {PRIVAPP_XML}"
-    ET.parse(PRIVAPP_XML)
-    priv_root = ET.parse(PRIVAPP_XML).getroot()
-    perms = {el.attrib.get("name") for el in priv_root.iter("permission")}
-    assert "android.permission.WRITE_SECURE_SETTINGS" in perms, \
-        "WRITE_SECURE_SETTINGS missing from privapp allowlist"
-    assert "com.gt2pro.displaycolor" in PRIVAPP_XML.read_text(encoding="utf-8")
-
     fs_lines = set(SYS_EXT_FS.read_text(encoding="utf-8").splitlines())
     fc_lines = set(SYS_EXT_FC.read_text(encoding="utf-8").splitlines())
-    for ln in FS_ENTRIES:
+    check_fs = FS_ENTRIES if has_apk else FS_ENTRIES[:2]
+    check_fc = FC_ENTRIES if has_apk else FC_ENTRIES[:2]
+    for ln in check_fs:
         assert ln in fs_lines, f"fs_config missing {ln!r}"
-    for ln in FC_ENTRIES:
+    for ln in check_fc:
         assert ln in fc_lines, f"file_contexts missing {ln!r}"
 
     for cil in (VENDOR_CIL, VENDOR_CIL_DEBUG):
@@ -376,11 +385,10 @@ def check() -> None:
         for rule in CIL_BLOCK.splitlines():
             assert rule in text, f"{cil}: missing CIL rule {rule}"
 
+    apk_note = "DisplayColor.apk signed+aligned + " if has_apk else "DisplayColor.apk absent (ColorLab active), "
     print(
-        "check OK: DisplayColor.apk signed+aligned (Activity/Store/ColorMatrix + "
-        "resources), daemon+init rc, privapp WRITE_SECURE_SETTINGS, system_ext fs "
-        "entries, and stage125 CIL shell->surfaceflinger find/call rules in both "
-        "vendor policies"
+        f"check OK: {apk_note}daemon+init rc, system_ext fs entries, and "
+        "stage125 CIL shell->surfaceflinger find/call rules in both vendor policies"
     )
 
 

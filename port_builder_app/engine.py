@@ -1780,6 +1780,39 @@ def _patch_color_mode(dex: bytes, log_fn: Callable[[str, str], None] | None = No
     return bytes(b)
 
 
+def _append_sepolicy_dontaudit(tree_root: Path, log_fn: Callable[[str, str], None] | None = None) -> None:
+    """Append harmless SELinux dontaudit rules to system_ext_sepolicy.cil and refresh mapping hashes."""
+    se_dir = tree_root / "system_ext/etc/selinux"
+    map_p = se_dir / "mapping/202604.cil"
+    if not se_dir.is_dir():
+        return
+    map_bytes = map_p.read_bytes() if map_p.is_file() else b""
+    rules = (
+        "(dontaudit system_server vendor_tcmd (unix_stream_socket (connectto)))",
+        "(dontaudit crash_dump init (process (ptrace)))",
+        "(dontaudit vendor_hal_perf_default priv_app (dir (search getattr open read)))",
+    )
+    updated = 0
+    for cil_name, sha_name in (
+        ("system_ext_sepolicy.cil", "system_ext_sepolicy_and_mapping.sha256"),
+        ("system_ext_sepolicy_debug.cil", "system_ext_sepolicy_and_mapping_debug.sha256"),
+    ):
+        cil_p = se_dir / cil_name
+        if not cil_p.is_file():
+            continue
+        txt = cil_p.read_text(encoding="utf-8", errors="replace")
+        missing = [r for r in rules if r not in txt]
+        if missing:
+            hdr = "" if "; GT2 Pro port: silence harmless recurring SELinux denials" in txt else "\n; GT2 Pro port: silence harmless recurring SELinux denials in dmesg"
+            cil_p.write_text(txt.rstrip("\n") + hdr + "\n" + "\n".join(missing) + "\n", encoding="utf-8")
+            updated += 1
+        if map_bytes:
+            h = hashlib.sha256(cil_p.read_bytes() + map_bytes).hexdigest()
+            (se_dir / sha_name).write_text(h + "\n", encoding="utf-8")
+    if log_fn and updated:
+        log_fn("info", f"  [SELINUX] Added dontaudit rules ({updated} CIL file(s))")
+
+
 def _write_zip_with_replacements(src_jar: Path, dst_jar: Path, repl: dict[str, bytes]) -> None:
     with zipfile.ZipFile(src_jar, "r") as zin, zipfile.ZipFile(dst_jar, "w", compression=zipfile.ZIP_DEFLATED) as zout:
         for info in zin.infolist():
@@ -2277,9 +2310,28 @@ class PortBuilderJob:
                     ps_mod.patch_framework_jar(fw_jar, log_fn=self.log)
                     (fw / "framework.jar.fsv_meta").write_bytes(s31.build_meta(fw_jar.read_bytes()))
 
+            # 4. subsystem-framework.jar (silence infinite ISubsysRadio waitForService retry spam)
+            sf_jar = fw / "subsystem-framework.jar"
+            if sf_jar.is_file():
+                with zipfile.ZipFile(sf_jar, "r") as zf:
+                    sf_d1 = _patch_method_head(
+                        s92.Dex, zf.read("classes.dex"),
+                        "Lcom/oplus/internal/ClientMessengerHelper$1;",
+                        "run", (0x000E, 0x0000), "subsys_radio_nospam",
+                        expect_first_opcode=0x54, expect_head_units=2, log_fn=self.log,
+                    )
+                sf_d1 = s92.refresh_dex(sf_d1)
+                if not s92.dex_valid(sf_d1):
+                    raise RuntimeError("DEX checksum validation failed for subsystem-framework.jar")
+                patched_sf = td / "subsystem-framework_patched.jar"
+                _write_zip_with_replacements(sf_jar, patched_sf, {"classes.dex": sf_d1})
+                shutil.copyfile(patched_sf, sf_jar)
+                if (fw / "subsystem-framework.jar.fsv_meta").is_file():
+                    (fw / "subsystem-framework.jar.fsv_meta").write_bytes(s31.build_meta(sf_jar.read_bytes()))
+
             for arch_oat in (fw / "oat/arm64", fw / "oat/arm"):
                 if arch_oat.is_dir():
-                    for pat in ("services.*", "oplus-services.*", "framework.*"):
+                    for pat in ("services.*", "oplus-services.*", "framework.*", "subsystem-framework.*"):
                         for f in list(arch_oat.glob(pat)):
                             f.unlink()
 
@@ -2642,41 +2694,16 @@ class PortBuilderJob:
                 _copy_any(src, tree_dir / "my_product" / rel)
 
         if self.options["use_gt2_adfr2_vrr"]:
-            # GT2 Pro SM8450 has mVrrSupported=false (no OP16 OSync4 VRR); its real hardware LTPO
-            # ONLY runs via ADFR 2.0 (adfr_enable=true, hw_enable=false, feature_sa=true, feature_osync=2).
-            # Raise low-brightness floor in sa_backlight_strategy to 60Hz (<400/4095) to prevent OLED flicker.
+            # Use v2/30_tree COS17 30-nit low-brightness floor oplus_vrr_config.json
+            # (30:120 / 30:60, hw_nit_limit=30, hw_nit_limit_pwm=30, hw_nit_lower_limit_dark=[30,2000], timeout=4000)
+            # to eliminate OLED dark-screen gamma shifting while preserving 1-10Hz LTPO above 30 nits.
             vrr_dst = tree_dir / "my_product/etc/oplus_vrr_config.json"
-            vrr_src = self.stock_path / "my_product/etc/oplus_vrr_config.json"
+            vrr_src = old_tree / "my_product/etc/oplus_vrr_config.json"
             if not vrr_src.is_file():
-                vrr_src = old_tree / "my_product/etc/oplus_vrr_config.json"
+                vrr_src = self.stock_path / "my_product/etc/oplus_vrr_config.json"
             if vrr_src.is_file():
                 _copy_any(vrr_src, vrr_dst)
-            if vrr_dst.is_file():
-                try:
-                    vrr_data = json.loads(vrr_dst.read_text(encoding="utf-8"))
-                    safe_curve = ["400:30", "600:10", "800:5", "1000:1"]
-                    for obj in vrr_data:
-                        if not isinstance(obj, dict):
-                            continue
-                        if "sa_backlight_strategy" in obj:
-                            for entry in obj["sa_backlight_strategy"]:
-                                if entry.get("fps") in (120, 60):
-                                    entry["list"] = list(safe_curve)
-                        if "touch_idle" in obj:
-                            obj["adfr_enable"] = True
-                            obj["hw_enable"] = True
-                            obj["sw_enable"] = False
-                            obj["darkmode_enable"] = True
-                            obj["timeout"] = 2000
-                            obj["hw_nit_limit"] = -1
-                            obj["hw_brightness_limit"] = 400
-                            obj["lowest_rate"] = 30
-                            if isinstance(obj.get("blacklist"), list):
-                                obj["blacklist"] = [x for x in obj["blacklist"] if x != "com.android.settings"]
-                    vrr_dst.write_text(json.dumps(vrr_data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
-                    self.log("info", "  [VRR/LTPO] Patched GT2 ADFR 2.0 oplus_vrr_config.json (30Hz low-brightness, 1Hz high-brightness, DarkMode ON)")
-                except Exception as exc:
-                    self.log("warn", f"  [VRR/LTPO] Could not patch oplus_vrr_config.json: {exc}")
+                self.log("info", "  [VRR/LTPO] Installed COS17 30-nit floor oplus_vrr_config.json from v2/30_tree")
 
         for sub in ("lib64", "lib"):
             od, nd = old_tree / "my_product" / sub, tree_dir / "my_product" / sub
@@ -3065,16 +3092,17 @@ class PortBuilderJob:
             ob_p = tree_dir / "system_ext/bin" / obsolete
             if ob_p.exists():
                 ob_p.unlink()
-        # Ensure gt2pro_runtime.sh carries one-time `cmd package compile -m speed com.oplus.camera`
+        # Ensure gt2pro_runtime.sh carries synchronous AOT `cmd package compile -m speed -f com.oplus.camera`
         rt_sh = tree_dir / "system_ext/bin/gt2pro_runtime.sh"
         if rt_sh.is_file():
             rt_txt = rt_sh.read_text(encoding="utf-8", errors="replace")
-            if "cmd package compile -m speed com.oplus.camera" not in rt_txt:
+            if "dumpsys package dexopt 2>/dev/null | grep -A 3 \"com.oplus.camera\" | grep -q \"status=speed\"" not in rt_txt:
                 cam_compile_block = (
-                    '\nCAM_STAMP="$STATE_DIR/cam_speed_ver"\n'
-                    'CAM_VER=$(dumpsys package com.oplus.camera 2>/dev/null | sed -n \'s/.*versionName=\\([^ ]*\\).*/\\1/p\' | head -n 1)\n'
-                    'if [ -n "$CAM_VER" ] && [ "$(cat "$CAM_STAMP" 2>/dev/null)" != "$CAM_VER" ]; then\n'
-                    '    (cmd package compile -m speed com.oplus.camera >/dev/null 2>&1 && printf \'%s\\n\' "$CAM_VER" > "$CAM_STAMP") &\n'
+                    '\n# Synchronous AOT speed compilation check for OplusCamera (cannot background in oneshot service or init kills child)\n'
+                    'if pm path com.oplus.camera >/dev/null 2>&1; then\n'
+                    '    if ! dumpsys package dexopt 2>/dev/null | grep -A 3 "com.oplus.camera" | grep -q "status=speed"; then\n'
+                    '        cmd package compile -m speed -f com.oplus.camera >/dev/null 2>&1 || true\n'
+                    '    fi\n'
                     'fi\n'
                 )
                 rt_sh.write_text(rt_txt.rstrip("\n") + "\n" + cam_compile_block, encoding="utf-8")
@@ -3172,6 +3200,8 @@ class PortBuilderJob:
             launcher_apk = tree_dir / "system_ext/priv-app/OplusLauncher/OplusLauncher.apk"
             sysapps.patch_cts_navhandle_600ms(launcher_apk, ms=600, log_fn=self.log)
             sysapps.patch_launcher_corner_rot(launcher_apk, log_fn=self.log)
+
+        _append_sepolicy_dontaudit(tree_dir, log_fn=self.log)
 
         self._set_step("prepare_trees", "done", 65)
 

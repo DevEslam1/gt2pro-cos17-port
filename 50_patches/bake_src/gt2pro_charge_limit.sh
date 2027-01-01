@@ -6,10 +6,23 @@
 #   enable,limit,force,recharge,callname
 # Kernel stops charging above limit / at limit after 5 updates and resumes only
 # below recharge; recharge = limit - 5 enables automatic stop/resume.
+#
+# Wakeup profile (event-driven):
+#   - Main loop sleeps in cheap 1s slices (builtin test only, no cmd spawn).
+#   - ColorLab touches /data/local/tmp/colorlab_charge_now after every limit
+#     change -> daemon applies within ~1s.
+#   - Full Settings re-sync + sysfs readback self-heal runs every 30s while
+#     charging / every 60s while unplugged (covers adb-side changes and
+#     kernel-side payload resets without any per-second process spawns).
 SYSFS="/sys/class/oplus_chg/common/chg_up_limit"
 KEY="gt2pro_charge_limit"
+NOW_FLAG="/data/local/tmp/colorlab_charge_now"
 LAST=""
 LAST_WARN=""
+FORCE_NOW=0
+FLAG_STUCK=0
+SLICES=0
+SYNC_EVERY=30
 export PATH="/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:$PATH"
 
 log_msg() {
@@ -83,17 +96,46 @@ apply_limit() {
     return 1
 }
 
+# Cheap instant-apply path: ColorLab touches NOW_FLAG after setLimitInternal();
+# we consume it here so the new limit lands within ~1s without touching
+# `cmd settings` on every slice. Guarded against sticky/unremovable flags.
+consume_flag() {
+    if [ -e "$NOW_FLAG" ]; then
+        rm -f "$NOW_FLAG" 2>/dev/null || true
+        if [ -e "$NOW_FLAG" ]; then
+            if [ "$FLAG_STUCK" -eq 0 ]; then
+                FORCE_NOW=1
+                FLAG_STUCK=1
+                log_msg "WARN: could not remove $NOW_FLAG; pausing immediate triggers until cleared"
+            fi
+        else
+            FORCE_NOW=1
+            FLAG_STUCK=0
+        fi
+    else
+        FLAG_STUCK=0
+    fi
+}
+
 while [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; do
     sleep 1
 done
 
 while true; do
-    apply_limit || true
-    # Poll fast when plugged in, relax when unplugged to save idle wakeups.
-    online=$(cat /sys/class/power_supply/usb/online 2>/dev/null | tr -d ' \r\n')
-    if [ "$online" = "1" ]; then
-        sleep 5
-    else
-        sleep 15
+    consume_flag
+    online=""
+    if [ -r /sys/class/power_supply/usb/online ]; then
+        read -r online < /sys/class/power_supply/usb/online 2>/dev/null || online=""
     fi
+    if [ "$online" = "1" ]; then
+        SYNC_EVERY=30
+    else
+        SYNC_EVERY=60
+    fi
+    if [ "$FORCE_NOW" -eq 1 ] || [ $((SLICES % SYNC_EVERY)) -eq 0 ]; then
+        apply_limit || true
+        FORCE_NOW=0
+    fi
+    sleep 1
+    SLICES=$((SLICES + 1))
 done

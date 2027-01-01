@@ -135,20 +135,23 @@ def patch_lightfeature_shade(tree: Path, check_only: bool) -> bool:
     assert p.is_file(), f"missing {p}"
     text = p.read_text(encoding="utf-8")
     target_true = f'<app_feature name="{LIGHTFEATURE_NAME}" args="boolean:true"/>'
-    target_false = f'<app_feature name="{LIGHTFEATURE_NAME}" args="boolean:false"/>'
+    pat_true = re.compile(rf'<app_feature\s+name="{re.escape(LIGHTFEATURE_NAME)}"\s+args="boolean:true"\s*/>')
+    pat_false = re.compile(rf'<app_feature\s+name="{re.escape(LIGHTFEATURE_NAME)}"\s+args="boolean:false"\s*/>')
+    m_true = pat_true.search(text)
+    m_false = pat_false.search(text)
     if check_only:
-        if target_false in text or target_true not in text:
+        if m_false or not m_true:
             raise SystemExit(f"{LIGHTFEATURE_NAME} is not boolean:true in {MY_STOCK_APP_FEAT_REL}")
         ET.fromstring(text)
         print(f"  [OK] {LIGHTFEATURE_NAME}=true")
         return False
-    if target_false in text:
-        new_text = text.replace(target_false, target_true, 1)
+    if m_false:
+        new_text = pat_false.sub(target_true, text, count=1)
         ET.fromstring(new_text)
         p.write_text(new_text, encoding="utf-8", newline="\n")
         print(f"  [DONE] {LIGHTFEATURE_NAME}: false -> true")
         return True
-    if target_true in text:
+    if m_true:
         ET.fromstring(text)
         print(f"  [SKIP] {LIGHTFEATURE_NAME} already true")
         return False

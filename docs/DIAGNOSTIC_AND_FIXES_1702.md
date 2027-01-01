@@ -1,6 +1,6 @@
 # توثيق مشاكل اللوج الحي وحلولها — ColorOS 17.0.2 (`RMX3301` / GT 2 Pro)
 
-وثيقة شاملة توضّح نتائج فحص الجهاز الحي (`logcat` / `dmesg` / `dropbox` / `tombstones` / `ANR`) في 28 ديسمبر 2026، والأسباب الجذرية لكل مشكلة، والحلول المطبّقة في البورت، ونتائج الفحص الفعلي بعد بناء البورت الجديد وتفليشه على الهاتف (`2026-12-29`).
+وثيقة شاملة توضّح نتائج فحص الجهاز الحي (`logcat` / `dmesg` / `dropbox` / `tombstones` / `ANR`) في 28 و31 ديسمبر 2026، والأسباب الجذرية لكل مشكلة، والحلول المطبّقة في البورت، ونتائج الفحص الفعلي بعد التفليش على الهاتف.
 
 ---
 
@@ -25,7 +25,10 @@
 |---|---|---|---|---|
 | كراش `OppoWeather2` (`UnsatisfiedLinkError: libprivate-constants-v3.so`, 6x) | مكتبات `arm64` الأصلية لم تُستخرج داخل `my_stock/priv-app/OppoWeather2/lib/arm64` عند نقل التطبيق | لا | `_extract_apk_arm64_libs` في البناء | **اتحلت** — 11 مكتبة موجودة والتطبيق فتح بـ **0 كراش** |
 | أخطاء `OplusBatteryService` (`getBroadcastDataFromHal err: 4294967274`, 25x) | 21 مفتاحاً في `handleUpdataInfo` بينها حقول هاردوير غير مدعومة (مثل الشحن اللاسلكي) ترجع `-EINVAL` (`4294967274`) وترمي `NumberFormatException` يقطع اللوب ويمنع معالجة باقي الحقول السليمة | لا | [`patch_battery_hal_loop.py`](file:///run/media/eslam/linux/rom/v2/scripts/tools/patch_battery_hal_loop.py) لتغليف `handleUpdataInfo` في `try/catch(NumberFormatException)` لكل مفتاح وإكمال اللوب (في الـ 3 مسارات بناء) | **اتحلت بالكامل** — `0` أخطاء بعد تفليش `system_a` واستمرار تحديث `dumpsys battery` بـ `0` كراشات |
-| مخالفات `SELinux` (`vendor_tcmd` 89x + `crash_dump -> init` 1x، إجمالي 340 denial) | محاولات تشخيص مصنع متكررة من `system_server` ومحاولة `crash_dump` فحص `init` | لا | قواعد `dontaudit` في `system_ext_sepolicy*.cil` + تحديث `.sha256` | **اتحلت** — `0` مخالفات `vendor_tcmd`/`crash_dump`، والإجمالي نزل من **340 → 12** |
+| مخالفات `SELinux` (`vendor_tcmd` + `crash_dump -> init` + `vendor_hal_perf_default -> priv_app`) | محاولات تشخيص مصنع متكررة، وفحص `crash_dump`، ووصول `vendor_hal_perf_default` لـ `priv_app`، وعدم وجود `_append_sepolicy_dontaudit` في `v2/port_builder_app` | لا | إضافة `_append_sepolicy_dontaudit` بـ 3 قواعد (`vendor_tcmd`, `crash_dump`, `vendor_hal_perf_default`) في مسارات البناء الـ 3 + `secilc` (`RC=0`) | **اتحلت** — `vendor_tcmd_cd_perf = 0`، والإجمالي نزل في فحص `2026-12-31` من **260 → 22** (-91.5%) |
+| سبام `aidl/ISubsysRadio` (`2,841x` في `dmesg`) | دونر OP16 يشغّل `ClientMessengerHelper$1.run()` في انتظار `ISubsysRadio` (خدمة غير موجودة بمودم GT 2 Pro بعد إزالة `SubsystemApp`) | لا | باتش `subsys_radio_nospam` في `subsystem-framework.jar` (`return-void` `@ 0x3a090`) + تجديد `.fsv_meta` | **اتحلت بالكامل** — `ISubsysRadio_dmesg = 0` مع عمل `OplusRadio0` و`IQtiRadioStable` طبيعياً |
+| تعليقة فتح الكاميرا (`OplusCamera 7.012.379`) | أمر `cmd package compile -m speed` في `gt2pro_runtime.sh` كان يعمل بالخلفية (`&`) داخل خدمة `oneshot` فيقتله `init` وتبقى الكاميرا `status=verify` | لا | إزالة `&` وفحص `dumpsys package dexopt` (`status=speed`) بشكل متزامن في `gt2pro_runtime.sh` ومحركي البناء + تجميع `speed` على الجهاز | **اتحلت** — تحولت على الجهاز إلى `arm64: [status=speed] [reason=cmdline]` |
+| هوت-فيكس `Contacts` الخفيف للمختبرين | رفع الروم الكامل (`6 GiB`) كبير لمن واجه تعطل `Contacts` قبل التحديث | لا | موديول SukiSU/KSU/Magisk خفيف [`GT2Pro_Contacts_Fix_KSU.zip`](file:///run/media/eslam/Data/GT2Pro_Contacts_Fix_KSU.zip) يركب `Contacts.apk` الأصلي (`O=Oplus`) بـ `mount --bind` ويمسح `package_cache` | جاهز للتوزيع (`43 MB`, SHA-256 `fcfb3a72...`, `testzip()` PASS) |
 | كراش `Contacts` (`NightModeUtils.preInflate` / `Direct Boot`) | تعديل `classes.dex` في `Contacts.apk` بدون إعادة توقيع كسر توقيع APK v3 (`CHUNKED_SHA512`) مما يمنع تشغيله على التفليش النظيف | لا | استرجاع `Contacts.apk` الأصلي من الدونر وتعطيل `patch_contacts_boot_crash` افتراضياً في محركات البناء | **تم الإصلاح** — `Contacts.apk` الأصلي موثّق بتوقيع `O=Oplus` (`APK Signature Scheme v3: true`) |
 | `OShare` TEE و`OplusLauncher` CTS (`800ms -> 600ms`) | فحص TEE في `OShare` وتأخير 800ms في اللانشر | لا | باتشات `patch_system_apps.py` مع إبقاء `SystemUI` أصلي (`O=Oplus`) | `SystemUI` شغال في `u:r:platform_app` و`OShare` بـ **0 كراش** |
 | `ColorLab v2.2` (`ForegroundServiceStartNotAllowedException`) | نسخة قديمة 2.2 | لا | التحديث إلى `ColorLab_v3.4.apk` (`versionCode=340`) | النسخة النشطة `3.4` (`340`) بدون كراش `ColorLab` |
@@ -114,7 +117,32 @@
   * إضافة بوابتين جديدتين في `run_preflight_checks` لضمان عدم عودة أي منهما مستقبلاً:
     1. `No Stale 17.0.1 Display Overlay` (تمنع وجود `Gt2ExtraSmallDisplayOverlay`)
     2. `No Obsolete ChargeLimit/DisplayColor` (تمنع وجود `ChargeLimit` أو `DisplayColor`)
-* **النتيجة:** اجتياز جميع الـ 18 بوابة في `Preflight` (`failed=[]`)، وتطبيقات الهاتف مطابقة مع تحديث `system.img` بباتش `patch_battery_hal_loop.py` *(ملاحظة: أعيد تشغيل خادم الواجهة `v2/port_builder_app/server.py` قبل أي بناء جديد ليقرأ `engine.py` المحدّث، وأعد تجميع الـ ZIP لو أردت تضمين `system.img` الأخير داخله)*.
+* **النتيجة:** اجتياز جميع الـ 18 بوابة في `Preflight` (`failed=[]`)، وتطبيقات الهاتف مطابقة مع تحديث `system.img` بباتش `patch_battery_hal_loop.py` *(ملاحظة: أعيد تشغيل خادم الواجهة `v2/port_builder_app/server.py` قبل أي بناء جديد ليقرأ `engine.py` المحدّث، وأعد تجميع الـ ZIP لو أردت تضمين آخر صور `system.img` و`system_ext.img` داخله)*.
+
+### 3.9 إسكات سبام `aidl/ISubsysRadio` (`subsystem-framework.jar`)
+* **السبب:** فحص الكيرنل يوم `2026-12-31` كشف **`2,841`** سطر سبام في 13 دقيقة (`init: Control message: Could not find 'aidl/ISubsysRadio'`). السبب أن `ClientMessengerHelper$1.run()` في `subsystem-framework.jar` يستدعي `ServiceManager.waitForService("ISubsysRadio")` في حلقة لانهائية من `system_server` و`radio` و`system_app` لخدمة خاصة بمودم OnePlus 16 (`SubsysInterfacePlugin`/`SubsystemApp` محذوفة ومودم GT 2 Pro `SM8450` يستخدم `vendor.oplus.hardware.subsys_radio-V8-ndk_platform.so`).
+* **لماذا لا ننقل الخدمة من الدونر؟** لأن `odm` الدونر ومكتبات `QMI`/`Binder` الخاصة بها غير متوافقة مع عتاد ومودم `SM8450`، بينما الشبكة والمكالمات والـ 5G تعتمد أصلاً على `OplusRadio0/1` و`IQtiRadio` بتوع GT 2 Pro.
+* **الحل (`subsys_radio_nospam`):** تعديل أول تعليمتين (`2 units`: `0x000E, 0x0000` — `return-void`) في `Lcom/oplus/internal/ClientMessengerHelper$1;->run` (`@ 0x3a090`) داخل `subsystem-framework.jar` + تحديث `subsystem-framework.jar.fsv_meta` ومسح `oat/arm64|arm/subsystem-framework.*` في كل مسارات البناء الثلاثة ([`v2/port_builder_app/engine.py`](file:///run/media/eslam/linux/rom/v2/port_builder_app/engine.py)، [`port_builder_app/engine.py`](file:///run/media/eslam/linux/rom/port_builder_app/engine.py)، [`build_1702_system.py`](file:///run/media/eslam/linux/rom/v2/scripts/port_1702/build_1702_system.py)). هذا الملف مكتبة `JAR` وليس `APK` فلا يكسر أي توقيع رسمي.
+* **النتيجة لايف بعد تفليش `system_a`:** `ISubsysRadio_dmesg = 0` (`2,841 -> 0`) مع عمل `OplusRadio0` و`IQtiRadioStable/slot1` بشكل سليم.
+
+### 3.10 مزامنة `SELinux dontaudit` في `v2/port_builder_app` وقاعدة `vendor_hal_perf_default`
+* **السبب:** عند إعادة البناء من الواجهة الرسومية (`v2/port_builder_app/engine.py`) لم تكن دالة `_append_sepolicy_dontaudit` مضافة فيه، كما أظهر فحص `2026-12-31` وجود **`131x`** denial لـ `vendor_hal_perf_default -> priv_app (dir)`.
+* **الحل:** إضافة دالة `_append_sepolicy_dontaudit` واستدعاؤها في [`v2/port_builder_app/engine.py`](file:///run/media/eslam/linux/rom/v2/port_builder_app/engine.py) ومزامنة القواعد الثلاث في جميع المسارات:
+  ```cil
+  (dontaudit system_server vendor_tcmd (unix_stream_socket (connectto)))
+  (dontaudit crash_dump init (process (ptrace)))
+  (dontaudit vendor_hal_perf_default priv_app (dir (search getattr open read)))
+  ```
+  وتم التحقق بـ `/system/bin/secilc -m -M true -G -N -c 30` (`RC=0`).
+* **النتيجة لايف بعد تفليش `system_ext_a`:** `vendor_tcmd_cd_perf = 0`، وهبوط إجمالي `avc: denied` من **`260`** إلى **`22`** (-91.5%).
+
+### 3.11 إصلاح باج تجميع الكاميرا AOT في `gt2pro_runtime.sh`
+* **السبب الجذري:** كشف لوج الكاميرا (`OplusCamera 7.012.379`, `169 MB`) أنها كانت تعمل دائماً على `arm64: [status=verify]` رغم وجود أمر التجميع في `gt2pro_runtime.sh`. السبب أن الأمر كان يُطلق بالخلفية (`(cmd package compile -m speed com.oplus.camera ...) &`) داخل خدمة `gt2pro_runtime` المعرّفة كـ **`oneshot`** في `init`؛ فبمجرد انتهاء السكربت يقتل `init` عملية التجميع الخلفية فوراً! بالإضافة لوجود نسخة مكررة في `/data/app` بنفس الـ SHA-256 (`2595314090d23757...`).
+* **الحل:** استبدال الكتلة في [`gt2pro_runtime.sh`](file:///run/media/eslam/linux/rom/v2/30_tree/system_ext/bin/gt2pro_runtime.sh#L129-L134) (وفي `v2/50_patches/bake_src`، و`port_builder_work/tree`، وfallback الكتلة في `v2/port_builder_app/engine.py` و`port_builder_app/engine.py`) بفحص **متزامن (synchronous)** لحالة `dumpsys package dexopt` (`status=speed`) وإعادة تشغيل `cmd package compile -m speed -f com.oplus.camera` تلقائياً إذا تغيرت إلى `verify`.
+* **النتيجة لايف:** بعد تنفيذ `cmd package compile -m speed -f com.oplus.camera` أصبحت الكاميرا `arm64: [status=speed] [reason=cmdline]` مع `base.odex` جاهز.
+
+### 3.12 هوت-فيكس `Contacts` الخفيف ([`GT2Pro_Contacts_Fix_KSU.zip`](file:///run/media/eslam/Data/GT2Pro_Contacts_Fix_KSU.zip))
+* لتفادي إعادة رفع الروم الكامل (`6.0 GiB`) لمن واجه تعطل `Contacts` بسبب كسر توقيع v3 السابق: تم إنشاء موديول SukiSU/KernelSU/Magisk بحجم **`43 MB`** يحتوي على `Contacts.apk` الأصلي (`v17.40.6`, شهادة `O=Oplus`, SHA-256 `fcfb3a7274ebf9b2006a2def30319bc06499dcabe01f744bda5a687c9106004e`) مع `Contacts.apk.prof` و`oat/arm64`، وسكربت `post-fs-data.sh` لربطهما عبر `mount --bind` على `/my_stock/priv-app/Contacts` و`/product/priv-app/Contacts` مع مسح `/data/system/package_cache/*` في `customize.sh`.
 
 ---
 
@@ -130,7 +158,11 @@
    * `com.BanqueMisr.MobileBanking`: `ANR` واحد (`00:05:01`) وقت ضغط الفهرسة بعد الإقلاع مباشرة.
    * ارتفاع الـ Load Average في أول 4 دقائق بعد الإقلاع ناتج عن فهرسة `com.google.android.apps.photos` و`com.google.android.gms` ثم ينخفض تدريجياً.
 4. **Providers صينية غير موجودة:**
-   * `com.oplus.framework.network.drs.sdk.track` (ظهر 17 مرة في `logcat -b system`) — غير مؤثر على الاستخدام الفعلي.
+   * `com.oplus.framework.network.drs.sdk.track` (ظهر 17–19 مرة في `logcat -b system`) — غير مؤثر على الاستخدام الفعلي.
+5. **نتائج فحص نواة الكيرنل `#5` (`5.10.236-android12-WildCustom-v3.4-HZ250 #5` في `2026-12-31`):**
+   * الحالة العامة ممتازة: `0` Kernel Panic، `0` Oops/BUG/OOM، ومجلد `/sys/fs/pstore` فارغ.
+   * رسائل `kVRR` (`1,517x` منها `85x` `[sde error]kVRR : invalid drm encoder parameters`) و`[data_wakeup_hook] ... unknown nla type=504` مصدرها موديولات `.ko` الجاهزة في `vendor_dlkm.img` الستوك (وليست في سورس `kernels/wild-510`)، لذا تُرك `boot.img` و`vendor_dlkm.img` بدون مساس حفاظاً على التوافق الكامل للشاشة والتاتش.
+   * إجهاض الـ Suspend المؤقت من الواي فاي (`cnss_pci` / `qca6490`, `err = -11` مع `qcom_rx_wakelock`) وتحذير `ostats_pullerd` (`ctl.stop` رغم تفعيل `persist.sys.ostats_pullerd.enable=0`) رسائل عادية غير مؤثرة.
 
 ---
 
@@ -141,7 +173,10 @@ adb shell '
 ps -AZ | grep com.android.systemui
 ls -la /my_stock/priv-app/OppoWeather2/lib/arm64/libprivate-constants-v3.so
 echo "battery_err=$(logcat -b system -d | grep -c getBroadcastDataFromHal)"
-su -c "echo selinux_tcmd_cd=$(dmesg | grep -E \"vendor_tcmd|crash_dump\" | wc -l)"
+su -c "echo isubsys_dmesg=$(dmesg | grep -c ISubsysRadio)"
+su -c "echo selinux_tcmd_cd_perf=$(dmesg | grep -E \"vendor_tcmd|crash_dump|vendor_hal_perf_default\" | wc -l)"
+dumpsys package dexopt | grep -A 3 "com.oplus.camera" | head -n 5
+service list | grep -E "OplusRadio0|IQtiRadioStable/slot1"
 for p in $(pgrep -f kswapd); do taskset -p "$p"; done
 pm has-feature com.google.android.apps.photos.NEXUS_PRELOAD
 logcat -d | grep Gt2AppIdentity | tail -n 10
