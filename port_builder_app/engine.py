@@ -3567,16 +3567,24 @@ class PortBuilderJob:
                 if post_hook.is_file():
                     _zwrite_file(zf, post_hook, "scripts/post_flash_setup.sh")
 
-                # Pipeline: compress next partition with zstd -T0 (all CPU threads)
-                # while the main thread writes the previous .img.zst into the ZIP.
+                # Print deterministic raw partition SHA-256 checksums before compression
+                self.log("info", "  [SHA256] Raw partition images (pre-zstd):")
+                for name in all_parts:
+                    raw_h = _sha256_file(img_map[name])
+                    self.log("info", f"    {raw_h}  {name}.img")
+
+                # Pipeline: compress with deterministic zstd thread count/level (parity across PC & Colab)
+                zst_threads = os.environ.get("PORT_ZSTD_THREADS", "2")
+                zst_level = os.environ.get("PORT_ZSTD_LEVEL", "12")
+
                 def _compress_one(part_name: str) -> tuple[str, Path, str]:
                     self._check_cancel()
                     src_img = img_map[part_name]
                     zst_path = zst_dir / f"{part_name}.img.zst"
-                    self._run_cmd([zstd_bin, f"-T{CPU_THREADS}", "-19", "-q", "-f", str(src_img), "-o", str(zst_path)])
+                    self._run_cmd([zstd_bin, f"-T{zst_threads}", f"-{zst_level}", "-q", "-f", str(src_img), "-o", str(zst_path)])
                     return part_name, zst_path, _md5_file(zst_path)
 
-                self.log("info", f"  Compressing & writing {len(all_parts)} images with zstd -T{CPU_THREADS} (pipelined)...")
+                self.log("info", f"  Compressing & writing {len(all_parts)} images with zstd -T{zst_threads} -{zst_level} (pipelined)...")
                 with ThreadPoolExecutor(max_workers=2) as zpool:
                     pending = [zpool.submit(_compress_one, all_parts[0])] if all_parts else []
                     for idx, name in enumerate(all_parts, 1):

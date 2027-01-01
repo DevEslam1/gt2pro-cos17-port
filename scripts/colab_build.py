@@ -85,13 +85,29 @@ def main() -> int:
     result = job.run()
     err = result.get("error")
     out_zip = Path(args.output_zip)
-    if not err and out_zip.is_file():
-        digest = sha256_file(out_zip)
-        sha_file = out_zip.with_suffix(".zip.sha256")
-        sha_file.write_text(f"{digest}  {out_zip.name}\n", encoding="utf-8")
-        print(f"\nSHA256: {digest}  {out_zip.name}", flush=True)
+    work_dir = Path(args.work_dir)
+    if not err:
+        raw_imgs = sorted((work_dir / "out_images").glob("*.img"))
+        sys_img = work_dir / "patches" / "system.img"
+        if sys_img.is_file():
+            raw_imgs.append(sys_img)
+        if raw_imgs:
+            raw_sha_file = work_dir / "raw_images.sha256"
+            lines = []
+            print("\n=== RAW PARTITION SHA256 ===", flush=True)
+            for p in raw_imgs:
+                h = sha256_file(p)
+                line = f"{h}  {p.name}"
+                lines.append(line)
+                print(line, flush=True)
+            raw_sha_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if out_zip.is_file():
+            digest = sha256_file(out_zip)
+            sha_file = out_zip.with_suffix(".zip.sha256")
+            sha_file.write_text(f"{digest}  {out_zip.name}\n", encoding="utf-8")
+            print(f"\nSHA256: {digest}  {out_zip.name}", flush=True)
         return 0
-    print(f"\nBUILD FAILED: {err or 'output zip not created'}", file=sys.stderr, flush=True)
+    print(f"\nBUILD FAILED: {err}", file=sys.stderr, flush=True)
     return 1
 
 
