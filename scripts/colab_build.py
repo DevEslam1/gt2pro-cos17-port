@@ -54,37 +54,45 @@ def main() -> int:
     if args.options_json:
         opts.update(json.loads(args.options_json))
 
-    config = {
-        "stock_path": args.stock or str(rom_root / "work/unpacked/gt2"),
-        "donor_path": args.donor,
-        "base_port_path": str(rom_root / "v2"),
-        "kernel_path": args.kernel,
-        "recovery_path": args.recovery,
-        "camera_libs_zip": args.camera_libs,
-        "camera_apk_path": args.camera_apk,
-        "colorlab_path": args.colorlab,
-        "pui_installer_path": args.pui_installer,
-        "work_dir": args.work_dir,
-        "output_zip": args.output_zip,
-        "options": opts,
-    }
+    last_step_state: dict[str, str] = {}
 
-    def on_event(ev: dict) -> None:
-        kind = ev.get("type")
-        if kind == "log":
-            print(f"[{ev.get('level', 'info').upper()}] {ev.get('message', '')}", flush=True)
-        elif kind == "step":
-            print(f"==> [{ev.get('step')}] {ev.get('status')} ({ev.get('progress')}%)", flush=True)
+    def on_log(level: str, message: str) -> None:
+        print(f"[{level.upper()}] {message}", flush=True)
 
-    job = engine.PortBuilderJob(config, on_event)
+    def on_status(snap: dict) -> None:
+        for s in snap.get("steps", []):
+            sid, st = s.get("id", ""), s.get("status", "")
+            if last_step_state.get(sid) != st and st in ("running", "done", "error", "cancelled"):
+                last_step_state[sid] = st
+                print(f"==> [{sid}] {st} ({snap.get('percent', 0)}%)", flush=True)
+
+    job = engine.PortBuilderJob(
+        stock_path=args.stock or str(rom_root / "work/unpacked/gt2"),
+        donor_path=args.donor,
+        base_port_path=str(rom_root / "v2"),
+        work_dir=args.work_dir,
+        output_zip=args.output_zip,
+        options=opts,
+        on_log=on_log,
+        on_status=on_status,
+        kernel_path=args.kernel,
+        recovery_path=args.recovery,
+        colorlab_path=args.colorlab,
+        pui_installer_path=args.pui_installer,
+        camera_libs_zip=args.camera_libs,
+        camera_apk_path=args.camera_apk,
+    )
     result = job.run()
+    err = result.get("error")
     out_zip = Path(args.output_zip)
-    if out_zip.is_file():
+    if not err and out_zip.is_file():
         digest = sha256_file(out_zip)
         sha_file = out_zip.with_suffix(".zip.sha256")
         sha_file.write_text(f"{digest}  {out_zip.name}\n", encoding="utf-8")
         print(f"\nSHA256: {digest}  {out_zip.name}", flush=True)
-    return 0 if result.get("ok", True) else 1
+        return 0
+    print(f"\nBUILD FAILED: {err or 'output zip not created'}", file=sys.stderr, flush=True)
+    return 1
 
 
 if __name__ == "__main__":
