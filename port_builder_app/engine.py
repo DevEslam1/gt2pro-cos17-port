@@ -36,7 +36,7 @@ from typing import Any, Callable
 
 CPU_THREADS = max(1, os.cpu_count() or 8)
 
-ROM_ROOT = Path("/run/media/eslam/linux/rom")
+ROM_ROOT = Path(os.environ.get("ROM_ROOT") or "/run/media/eslam/linux/rom")
 TOOLS_BIN = ROM_ROOT / "tools/bin"
 APKSIGNER = ROM_ROOT / "tools/android-build/build-tools/35.0.1/android-15/apksigner"
 JDK17_JAVAC = ROM_ROOT / "tools/android-build/jdk17/bin/javac"
@@ -49,19 +49,19 @@ INSTALLER_DIR = ROM_ROOT / "work/out"
 
 SUPER_GROUP_LIMIT = 11270094848
 
-DEFAULT_STOCK_PATH = "/run/media/eslam/linux/rom/work/unpacked/gt2"
+DEFAULT_STOCK_PATH = str(ROM_ROOT / "work/unpacked/gt2")
 DEFAULT_DONOR_PATH = (
-    "/run/media/eslam/linux/rom/inputs/donor/op16 17.0.2.zip"
-    if Path("/run/media/eslam/linux/rom/inputs/donor/op16 17.0.2.zip").is_file()
+    str(ROM_ROOT / "inputs/donor/op16 17.0.2.zip")
+    if (ROM_ROOT / "inputs/donor/op16 17.0.2.zip").is_file()
     else "/run/media/eslam/Data/op16_1702_images"
 )
-DEFAULT_BASE_PORT_PATH = "/run/media/eslam/linux/rom/v2"
-DEFAULT_KERNEL_PATH = "/run/media/eslam/linux/rom/kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img"
-DEFAULT_RECOVERY_PATH = "/run/media/eslam/linux/rom/inputs/recovery/OrangeFox-R12.0_261227_A17-ColorOS-AOSP-Unofficial-ferrarri.img"
-DEFAULT_COLORLAB_PATH = "/run/media/eslam/linux/rom/inputs/addons/ColorLab_v2.3.apk"
-DEFAULT_PUI_INSTALLER_PATH = "/run/media/eslam/linux/rom/inputs/addons/PUIInstaller-3.8.90-magisk.zip"
-DEFAULT_CAMERA_LIBS_ZIP = "/run/media/eslam/linux/rom/inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip"
-DEFAULT_CAMERA_APK_PATH = "/run/media/eslam/linux/rom/inputs/addons/OplusCamera_17.0.2.apk"
+DEFAULT_BASE_PORT_PATH = str(ROM_ROOT / "v2")
+DEFAULT_KERNEL_PATH = str(ROM_ROOT / "kernels/wild-510/out/boot_wild_custom_v3.4_hz250.img")
+DEFAULT_RECOVERY_PATH = str(ROM_ROOT / "inputs/recovery/OrangeFox-R12.0_261227_A17-ColorOS-AOSP-Unofficial-ferrarri.img")
+DEFAULT_COLORLAB_PATH = str(ROM_ROOT / "inputs/addons/ColorLab_v2.3.apk")
+DEFAULT_PUI_INSTALLER_PATH = str(ROM_ROOT / "inputs/addons/PUIInstaller-3.8.90-magisk.zip")
+DEFAULT_CAMERA_LIBS_ZIP = str(ROM_ROOT / "inputs/addons/GT2Pro_Cam1702_Libs_KSU.zip")
+DEFAULT_CAMERA_APK_PATH = str(ROM_ROOT / "inputs/addons/OplusCamera_17.0.2.apk")
 ODM_UUID = "747cfd94-2ecb-4f73-a515-2f4bd8c22fa5"
 CAMERA_SAFE_LIBS = (
     "system/odm/lib64/libImplicitWatermark.so",
@@ -77,8 +77,8 @@ DEFAULT_GITHUB_REPOS: dict[str, str] = {
     "colorlab": "thesajidalam/coloroslab",
     "pui_installer": "sakurakingfifth-debug/PUIInstaller",
 }
-DEFAULT_WORK_DIR = "/run/media/eslam/Data/port_builder_work"
-DEFAULT_OUTPUT_ZIP = "/run/media/eslam/Data/ColorOS17_RMX3301_GT2Pro_Port.zip"
+DEFAULT_WORK_DIR = os.environ.get("PORT_WORK_DIR") or "/run/media/eslam/Data/port_builder_work"
+DEFAULT_OUTPUT_ZIP = os.environ.get("PORT_OUTPUT_ZIP") or "/run/media/eslam/Data/ColorOS17_RMX3301_GT2Pro_Port.zip"
 
 BROKEN_VENDOR_BOOT_SHA256 = "db2e8dd2d1cf2f237639032ba68b812fb42d777cbcce82adb79aa8a2e601d2a2"
 
@@ -162,7 +162,7 @@ GALLERY_AI_EXTRA_KEYS: tuple[str, ...] = tuple(
     k for k in GALLERY_AI_EXTRA_FEATURES if k != "os.graphic.gallery.photoeditor.aibesttake"
 )
 
-DEFAULT_BASE_PACK_PATH = Path("/run/media/eslam/Data/gt2pro_base_pack.tar.zst")
+DEFAULT_BASE_PACK_PATH = Path(os.environ.get("GT2PRO_BASE_PACK") or "/run/media/eslam/Data/gt2pro_base_pack.tar.zst")
 
 
 def _patch_vbmeta_flags_0x3(src_img: Path, dst_img: Path) -> None:
@@ -3525,6 +3525,21 @@ class PortBuilderJob:
         donor_info = _inspect_donor(str(self.donor_path))
         donor_ver = donor_info.get("display_os_version") or donor_info.get("ota_version") or "17.0.2"
         kernel_label = self.kernel_path.stem if self.kernel_path else "Custom Kernel"
+        DET_DT = (2026, 1, 1, 0, 0, 0)
+
+        def _zwrite_bytes(zf: zipfile.ZipFile, arcname: str, data: bytes, compress_type: int = zipfile.ZIP_DEFLATED) -> None:
+            zi = zipfile.ZipInfo(arcname, date_time=DET_DT)
+            zi.compress_type = compress_type
+            zi.external_attr = 0o100755 << 16 if arcname.startswith(("bin/", "scripts/", "META-INF/com/google/android/update-binary")) else 0o100644 << 16
+            zf.writestr(zi, data)
+
+        def _zwrite_file(zf: zipfile.ZipFile, src: Path, arcname: str, compress_type: int = zipfile.ZIP_DEFLATED) -> None:
+            zi = zipfile.ZipInfo(arcname, date_time=DET_DT)
+            zi.compress_type = compress_type
+            zi.external_attr = (0o100755 if os.access(src, os.X_OK) else 0o100644) << 16
+            with src.open("rb") as fh, zf.open(zi, "w", force_zip64=True) as dst:
+                shutil.copyfileobj(fh, dst, length=4 * 1024 * 1024)
+
         with tempfile.TemporaryDirectory(prefix="pb_zst_", dir=str(self.work_dir)) as ztd:
             zst_dir = Path(ztd)
             with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9, allowZip64=True) as zf:
@@ -3539,17 +3554,18 @@ class PortBuilderJob:
                     f'ui_print " - Kernel: {kernel_label}"',
                     ub_raw,
                 )
-                zf.writestr("META-INF/com/google/android/update-binary", ub_raw)
-                zf.write(
+                _zwrite_bytes(zf, "META-INF/com/google/android/update-binary", ub_raw.encode("utf-8"))
+                _zwrite_file(
+                    zf,
                     INSTALLER_DIR / "META-INF/com/google/android/updater-script",
                     "META-INF/com/google/android/updater-script",
                 )
                 for f in sorted((INSTALLER_DIR / "bin/android").iterdir()):
                     if f.is_file():
-                        zf.write(f, f"bin/android/{f.name}")
+                        _zwrite_file(zf, f, f"bin/android/{f.name}")
                 post_hook = ROM_ROOT / "v2/scripts/port_1702/post_flash_setup.sh"
                 if post_hook.is_file():
-                    zf.write(post_hook, "scripts/post_flash_setup.sh")
+                    _zwrite_file(zf, post_hook, "scripts/post_flash_setup.sh")
 
                 # Pipeline: compress next partition with zstd -T0 (all CPU threads)
                 # while the main thread writes the previous .img.zst into the ZIP.
@@ -3568,11 +3584,11 @@ class PortBuilderJob:
                             pending.append(zpool.submit(_compress_one, all_parts[idx]))
                         done_name, zst_path, digest_md5 = pending.pop(0).result()
                         md5_lines.append(f"{digest_md5}  images/{done_name}.img.zst\n")
-                        zf.write(zst_path, f"images/{done_name}.img.zst", compress_type=zipfile.ZIP_STORED)
+                        _zwrite_file(zf, zst_path, f"images/{done_name}.img.zst", compress_type=zipfile.ZIP_STORED)
                         zst_path.unlink()
                         self.log("info", f"  [ZST  ] ({idx}/{len(all_parts)}) {done_name}.img.zst added")
                         self._set_step("package_zip", "running", 90 + int(idx * 9 / len(all_parts)))
-                zf.writestr("MD5SUMS", "".join(md5_lines))
+                _zwrite_bytes(zf, "MD5SUMS", "".join(md5_lines).encode("utf-8"))
 
         os.replace(tmp_zip, self.output_zip)
         with zipfile.ZipFile(self.output_zip) as zf:
